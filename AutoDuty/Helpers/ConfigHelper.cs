@@ -18,7 +18,7 @@ namespace AutoDuty.Helpers
             (PropertyInfo? property, object? instance)? config;
             if (!(config = FindConfig(configName)).HasValue || config?.property == null)
             {
-                Svc.Log.Error($"Unable to find config: {configName}, please type /autoduty cfg list to see all available configs");
+                Svc.Log.Error(Loc.Get("Runtime.Status.ConfigMissing", configName));
                 return string.Empty;
             }
 
@@ -30,7 +30,7 @@ namespace AutoDuty.Helpers
 
         internal static object? ConvertConfigValue(Type configType, string configValue, out string failReason)
         {
-            failReason = $"value must be of type: {configType.ToString().Replace("System.", "")}";
+            failReason = Loc.Get("Runtime.Status.ConfigType", configType.ToString().Replace("System.", ""));
 
             if (configType == typeof(string))
             {
@@ -60,13 +60,13 @@ namespace AutoDuty.Helpers
             switch (configName)
             {
                 case "leveling" when configValues.Length < 1:
-                    Svc.Log.Info("Leveling Mode not set, correct usage: /autoduty cfg leveling LevelingModeEnum");
+                    Svc.Log.Info(Loc.Get("Runtime.Commands.LevelingUsage"));
                     return false;
                 case "leveling":
                 {
                     if (!Enum.TryParse(configValues[0], true, out LevelingMode levelingMode))
                     {
-                        Svc.Log.Info($"Argument must be a LevelingMode Type, you inputted {configValues[0]}. Valid values are {string.Join("|", Enum.GetValues<LevelingMode>().Select(lm => lm.ToString()))}");
+                        Svc.Log.Info(Loc.Get("Runtime.Commands.InvalidLeveling", configValues[0], string.Join("|", Enum.GetValues<LevelingMode>().Select(lm => lm.ToString()))));
                         return false;
                     }
 
@@ -92,7 +92,7 @@ namespace AutoDuty.Helpers
             (PropertyInfo? property, object? instance)? config;
             if (!(config = FindConfig(configName)).HasValue || config?.property == null)
             {
-                Svc.Log.Error($"Unable to find config: {configName}, please type /autoduty cfg list to see all available configs");
+                Svc.Log.Error(Loc.Get("Runtime.Status.ConfigMissing", configName));
                 return false;
             }
             else if (config.Value.property.PropertyType.ToString().Contains("Dalamud.Plugin", StringComparison.InvariantCultureIgnoreCase))
@@ -103,7 +103,7 @@ namespace AutoDuty.Helpers
             {
                 void PrintError(string failReason)
                 {
-                    Svc.Log.Error($"Unable to set config setting: {config.Value.property.Name}: {failReason}");
+                    Svc.Log.Error(Loc.Get("Runtime.Status.ConfigFailed", config.Value.property.Name, failReason));
                 }
 
                 Type configType = config.Value.property.PropertyType;// ConfigType(field);
@@ -136,7 +136,7 @@ namespace AutoDuty.Helpers
                             // /ad cfg CustomCommandsTermination add "/test"
 
                             if (valueList.IsFixedSize)
-                                PrintError("Can't use add on fixed size configs");
+                                PrintError(Loc.Get("Runtime.UI.FixedAdd"));
 
                             foreach (string t in configValues[1..])
                             {
@@ -152,7 +152,7 @@ namespace AutoDuty.Helpers
                             // /ad cfg CustomCommandsTermination del 2 1
 
                             if (valueList.IsFixedSize)
-                                PrintError("Can't use delete on fixed size configs");
+                                PrintError(Loc.Get("Runtime.UI.FixedDelete"));
 
                             for (int i = 1; i < configValues.Length; i++)
                             {
@@ -167,7 +167,7 @@ namespace AutoDuty.Helpers
                             // /ad cfg CustomCommandsTermination delEntry /test
 
                             if (valueList.IsFixedSize)
-                                PrintError("Can't use delete on fixed size configs");
+                                PrintError(Loc.Get("Runtime.UI.FixedDelete"));
 
                             for (int i = 1; i < configValues.Length; i++)
                             {
@@ -184,7 +184,7 @@ namespace AutoDuty.Helpers
                         case "insert":
                             // /ad cfg CustomCommandsTermination insert 1 "/test 1" "/test 2"
                             if (valueList.IsFixedSize)
-                                PrintError("Can't use insert on fixed size configs");
+                                PrintError(Loc.Get("Runtime.UI.FixedInsert"));
 
                             if (int.TryParse(configValues[1], out int insertIndex))
                                 for (int i = 2; i < configValues.Length; i++)

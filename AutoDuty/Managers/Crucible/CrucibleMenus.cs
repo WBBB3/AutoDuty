@@ -187,7 +187,7 @@ namespace AutoDuty.Managers
 
                 if (ConfigurationMain.Instance.GetCurrentConfig.DutyConfig.AutoExitDuty || Plugin.currentLoop < ConfigurationMain.Instance.GetCurrentConfig.Meta.LoopTimes)
                 {
-                    this.Status = "Finishing the board";
+                    this.Status = Loc.Get("Runtime.Actions.FinishBoard");
                     Screens.Result.Continue(result);
                 } else
                 {
@@ -216,7 +216,7 @@ namespace AutoDuty.Managers
             List<ReaderXBMPetParty.MonsterEntry> alive = CrucibleTeam.FightOrder(team).Take(FightPicks).ToList();
             if (alive.Count == 0)
             {
-                this.Status = "Every familiar is knocked out";
+                this.Status = Loc.Get("Runtime.Actions.AllKnockedOut");
                 return true;
             }
 
@@ -253,7 +253,7 @@ namespace AutoDuty.Managers
             this.fightNext   = now + CommenceRetry;
             this.confirmFrom = now;
             Svc.Log.Debug("Crucible: Commencing the battle");
-            this.Status = "Commencing the battle";
+            this.Status = Loc.Get("Runtime.Actions.StartBattle");
             return true;
         }
 
@@ -308,7 +308,7 @@ namespace AutoDuty.Managers
             Screens.Treasure.Take(treasure, (uint)best.treasureIndex);
 
             this.confirmFrom = now;
-            this.Status      = $"Taking {(best.Item != 0 ? CrucibleItemData.NameOf(best.Item) : best.treasureIndex)}";
+            this.Status      = Loc.Get("Runtime.Status.Take", (best.Item != 0 ? CrucibleItemData.NameOf(best.Item) : best.treasureIndex));
 
             return;
 
@@ -353,7 +353,7 @@ namespace AutoDuty.Managers
             if (Screens.PetParty.Rest(party))
             {
                 this.confirmFrom = now;
-                this.Status      = "Resting at the campsite";
+                this.Status      = Loc.Get("Runtime.Actions.Camp");
             }
         }
 
@@ -441,7 +441,7 @@ namespace AutoDuty.Managers
                 if (!this.closedThisVisit)
                 {
                     this.closedThisVisit = true;
-                    this.Status          = $"Shop done, {coins} coins left";
+                    this.Status          = Loc.Get("Runtime.Status.ShopDone", coins);
                     Svc.Log.Info($"[Crucible] Shop: done with {coins} coins left");
 
                     if (Screens.ItemShop.Close(shop))
@@ -451,7 +451,7 @@ namespace AutoDuty.Managers
                 return;
             }
 
-            this.Status = $"Buying {CrucibleItemData.NameOf(buy.Item)} for {buy.Price}";
+            this.Status = Loc.Get("Runtime.Status.Buy", CrucibleItemData.NameOf(buy.Item), buy.Price);
             Svc.Log.Info($"[Crucible] Shop: buying {CrucibleItemData.NameOf(buy.Item)} for {buy.Price} of {coins} coins");
 
             this.shopTried.Add(buy.Item);
@@ -620,7 +620,7 @@ namespace AutoDuty.Managers
 
                 this.itemLastUse = now;
 
-                this.Status       = $"Using {pick.Name} at {hp:P0}";
+                this.Status       = Loc.Get("Runtime.Status.Use", pick.Name, hp);
                 Svc.Log.Info($"[Crucible] Items: using {pick.Name} (slot {slot}) at {hp:P0} {(InArena ? "in a fight" : "on the board")}");
 
                 return true;

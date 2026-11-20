@@ -14,7 +14,8 @@
       "TriggerAt": "触发条件 @",
       "PreferredRepairNPC": "首选修理 NPC：",
       "PreferredRepairNPCHelp": "建议将修理 NPC 与传唤铃以及返回位置（如可能）设置在同一地点",
-      "GrandCompanyInn": "冒险者分队军营"
+      "GrandCompanyInn": "冒险者分队军营",
+      "NPCSearchHint": "输入 NPC 或区域名称以搜索"
     },
     "AutoRetainer": {
       "PreferredSummoningBell": "首选传唤铃位置：",
@@ -40,7 +41,9 @@
       "ItemLevelLimitHelp": "当你的分解技能达到物品等级 + 此限制时，停止分解该物品。",
       "NQOnly": "只分解NQ物品",
       "ProtectGearsets": "保护套装",
-      "Categories": "分解类别"
+      "Categories": "分解类别",
+      "ProtectGearsetterUpgrades": "分解时保护 Gearsetter 推荐的升级装备",
+      "ProtectGearsetterUpgradesHelp": "同时保护 Gearsetter 为任意套装推荐的升级装备，即使尚未加入套装。需要 Gearsetter 插件。"
     },
     "Coffers": {
       "OpenCoffersWithGearset": "使用套装开启宝箱：",
@@ -50,9 +53,13 @@
       "SelectCoffer": "选择宝箱",
       "CofferName": "宝箱名称",
       "CofferNameHint": "开始输入宝箱名称以搜索",
-      "AddCoffer": "添加宝箱"
+      "AddCoffer": "添加宝箱",
+      "Help": "自动开启装备箱（如骑士武器箱）"
     },
     "Retire": {
+      "LifestreamNotRegistered": "尚未在 Lifestream 中登记",
+      "AdjustForDutyModes": "根据当前任务模式调整",
+      "AdjustForDutyModesHelp": "冒险者分队模式下返回军营。\n斗兽奇弈模式下不执行任何操作。"
     },
     "ConsumeItems": {
       "AutoConsumeHelp": "AutoDuty 将在运行时和每次循环间使用这些物品（如果状态不存在）",
@@ -69,7 +76,25 @@
     },
     "Wait": {
       "WaitTime": "（秒）循环间等待时间",
-      "WaitTimeHelp": "将所有 AutoDuty 循环间处理延迟 X 秒。"
+      "WaitTimeHelp": "将所有 AutoDuty 循环间处理延迟 X 秒。",
+      "WaitOnPlugins": "等待指定插件完成操作"
+    },
+    "Hint": "按住 Ctrl 可删除条目",
+    "PlaylistPreLoop": {
+      "Help": "使用播放列表时，切换到首个条目指定的套装"
+    },
+    "PlaylistSwitchLoop": {
+      "Help": "使用播放列表时，切换到下一条目指定的套装，并在适用时切换到该条目"
+    },
+    "Armoire": {
+      "Help": "将物品存入收藏柜"
+    },
+    "Glamour": {
+      "Help": "将物品存入投影台"
+    },
+    "Shop": {
+      "Help": "按照 Knightshopper 的配置在各商店购买物品",
+      "CurrencySelection": "货币"
     }
   }
 }

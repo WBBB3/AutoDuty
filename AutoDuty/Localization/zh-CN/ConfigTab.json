@@ -12,7 +12,8 @@
       "DeleteHelp": "删除配置\n按住 Ctrl 键启用",
       "BareProfileNote": "基础配置 (Bare Profile) 仅用于单纯跑本，不含其他复杂设置。你可以复制它作为模板使用。",
       "NewProfileName": "新配置文件名称",
-      "ChangeProfileName": "更改配置文件名称"
+      "ChangeProfileName": "更改配置文件名称",
+      "ConfigOverridesActiveNote": "其他插件通过 IPC 覆盖配置时无法修改。停止 AutoDuty 后可继续编辑。"
     },
     "Language": "语言：",
     "LanguageHelp": "选择显示语言",
@@ -29,13 +30,14 @@
       "OverrideButtons": "覆盖/自定义悬浮按钮",
       "OverrideButtonsHelp": "悬浮窗按钮默认会根据对应配置项的启用状态显示\n启用此选项后，你可以自定义显示哪些按钮",
       "ShowMainWindowOnStartup": "启动时显示主窗口",
-      "SliderInputs": "滑动条输入模式"
+      "SliderInputs": "滑动条输入模式",
+      "ButtonsHeader": "以下按钮可在悬浮窗和主页使用",
+      "LoopActionsOpenByDefault": "默认展开已启用的循环操作"
     },
     "Duty": {
       "Header": "副本配置设置",
       "AutoLeaveDuty": "最后一次循环时自动离开副本",
-      "AutoLeaveDutyHelp": "完成路径后将自动退出副本。",
-      "BlockLeavingDuty": "阻止在副本完成前离开",
+      "AutoLeaveDutyHelp": "仅在副本完成后自动退出。",
       "AutoManageRotation": "自动管理输出循环插件状态",
       "AutoManageRotationHelp": "AutoDuty 将在副本开始时启用循环插件。\n*AutoDuty 会按列表优先级尝试加载可用的插件。",
       "Wrath": {
@@ -64,7 +66,8 @@
         "MaxDistanceRanged": "目标最大距离 | 远程",
         "PositionalRoleBased": "根据玩家职责设置方位",
         "UseDefaultSettings": "使用默认 BMAI 设置",
-        "UseDefaultSettingsHelp": "点击此按钮将重置你的 BMAI 配置为 AD 的默认和*推荐*设置"
+        "UseDefaultSettingsHelp": "点击此按钮将重置你的 BMAI 配置为 AD 的默认和*推荐*设置",
+        "PositionalAvarice": "根据 Avarice 设置身位"
       },
       "AutoManageVnavCamera": "自动管理 Vnav 对齐相机",
       "AutoManageVnavCameraHelp": "AutoDuty 将在每次副本开始时启用 VNav 中的对齐相机功能，并在完成后禁用（如果之前未设置）。",
@@ -95,7 +98,11 @@
         "UsingAltMovementHelp": "你决定使用 Vnavmesh 以外的插件。",
         "UsingAltBoss": "使用替代 Boss 插件",
         "UsingAltBossHelp": "你决定使用 BossMod 以外的插件。"
-      }
+      },
+      "WaitBeforeLeaving": "退出副本前等待的时间（毫秒）",
+      "WaitBeforeLeavingHelp": "通常可保持为 0",
+      "DisableRenderWhileActive": "禁用场景渲染",
+      "DisableRenderWhileActiveHelp": "AutoDuty 运行时禁用三维场景渲染"
     },
     "Termination": {
       "Header": "循环终止设置",
@@ -118,7 +125,15 @@
       "ExecuteCommandsOnTermination": "在所有循环终止时执行命令",
       "PlaySoundOnCompletion": "完成所有循环时播放提示音：",
       "OnCompletionOfAllLoops": "完成所有循环时：",
-      "KeepTerminationActive": "执行后保持终止选项激活 "
+      "KeepTerminationActive": "执行后保持终止选项激活 ",
+      "Help": "循环次数足够时，满足下列条件便会停止循环。",
+      "StopAtILevel": "达到指定物品等级时停止循环",
+      "StopWhenDutyGathered": "收集齐副本装备外观后停止循环",
+      "StopWhenDutyGatheredHelp": "收集齐当前副本的装备外观后停止循环。",
+      "StopWhenDutyGatheredSetsOnly": "仅套装",
+      "StopWhenInventoryFull": "背包将满时停止循环",
+      "StopWhenInventoryFullSlots": "剩余空格数：",
+      "ExecuteCommandsOnTerminationHelp": "所有循环结束后执行命令\n例如：{0}"
     },
     "Multiboxing": {
       "Header": "多开同步 (Multiboxing)",
@@ -164,7 +179,8 @@
         "Apartment": "个人公寓",
         "Personal_Home": "个人房屋",
         "FC_Estate": "部队房屋",
-        "GC_Barracks": "冒险者分队兵营"
+        "GC_Barracks": "冒险者分队兵营",
+        "Lifestream_Auto": "Lifestream 自动选择"
       },
       "SummoningBellLocations": {
         "Inn": "旅馆",
@@ -204,7 +220,7 @@
         "Start_AR_Night_Mode": "启动 AutoRetainer 夜间模式"
       },
       "JobWithRole": {
-        "None": "None",
+        "None": "无",
         "All": "所有职业 (All)",
         "Tanks": "防护职业 (T)",
         "Healers": "治疗职业 (H)",
@@ -237,6 +253,41 @@
         "Red_Mage": "赤魔法师",
         "Pictomancer": "绘灵法师",
         "Blue_Mage": "青魔法师"
+      },
+      "Positional": {
+        "Any": "任意",
+        "Flank": "侧面",
+        "Rear": "背面",
+        "Front": "正面"
+      },
+      "MultiModeType": {
+        "Retainers": "雇员",
+        "Submersibles": "潜水艇",
+        "Everything": "全部"
+      },
+      "ConditionType": {
+        "None": "无",
+        "VariantPath": "路线",
+        "Distance": "距离",
+        "ObjectData": "对象",
+        "ItemCount": "物品",
+        "Job": "职业",
+        "ActionStatus": "动作状态",
+        "ConditionFlag": "状态标记",
+        "Collision": "碰撞",
+        "ToDo": "任务目标",
+        "Not": "非",
+        "Or": "或",
+        "And": "且"
+      },
+      "ObjectDataProperty": {
+        "EventState": "事件状态",
+        "IsTargetable": "可选中"
+      },
+      "DistanceLocationTypes": {
+        "Player": "玩家",
+        "Object": "对象",
+        "Location": "坐标"
       }
     },
     "Dev": {
@@ -304,6 +355,31 @@
         "Warps": "传送点",
         "LevelTest": "等级测试"
       }
+    },
+    "PreLoop": {
+      "Header": "循环开始前的设置",
+      "Enable": "启用",
+      "ExecuteCommands": "所有循环开始前执行命令",
+      "ExecuteCommandsHelp": "所有循环开始前执行命令\n例如：{0}",
+      "BetweenLoopNote": "启用循环间操作后，以下操作也会在循环之间执行（当前：{0}）",
+      "RetireTo": "返回地点：",
+      "ActionsCopyFromBetweenLoop": "复制循环间操作"
+    },
+    "BetweenLoop": {
+      "Header": "循环间操作设置",
+      "Enable": "启用",
+      "RunOnLastLoop": "最后一次循环也执行",
+      "ArmoireEntrustHelp": "循环之间将物品存入收藏柜。",
+      "GlamourEntrust": "存入投影台",
+      "GlamourEntrustHelp": "循环之间将物品存入投影台。",
+      "RegisterTripleTriadCards": "录入九宫幻卡",
+      "SellTripleTriadCards": "出售九宫幻卡",
+      "EnableAutoRetainerMultiMode": "启用 AutoRetainer 多角色模式",
+      "EnableAutoRetainerMultiModeHelp": "通过 AutoRetainer 的多角色模式依次处理各角色一次，然后继续运行副本",
+      "EnableAutoRetainer": "启用 AutoRetainer 联动"
+    },
+    "PluginConfig": {
+      "Header": "使用 AutoDuty 的其他插件"
     }
   }
 }

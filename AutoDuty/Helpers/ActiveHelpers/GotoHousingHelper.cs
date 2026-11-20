@@ -86,7 +86,7 @@ namespace AutoDuty.Helpers
             if (GotoHelper.State == ActionState.Running || Lifestream_IPCSubscriber.IsBusy)
                 return;
 
-            Plugin.action = $"Retiring to {whichHousing}";
+            Plugin.action = Loc.Get("Runtime.Status.Housing", Loc.Get($"ConfigTab.Enums.RetireLocation.{whichHousing}"));
 
             if (InPrivateHouse(whichHousing))
             {

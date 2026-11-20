@@ -57,7 +57,7 @@ namespace AutoDuty.Helpers
                 return;
             }
 
-            Plugin.action = "Extracting Materia";
+            Plugin.action = Loc.Get("Runtime.Actions.Extract");
 
             if (InventoryManager.Instance()->GetEmptySlotsInBag() < 1)
             {

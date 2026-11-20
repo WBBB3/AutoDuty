@@ -59,7 +59,8 @@ public abstract class PathActionCondition
     public static PathActionCondition? ConditionSelection()
     {
         ConditionType newConditionType = ConditionType.None;
-        if (ImGuiEx.EnumCombo(Loc.Get("BuildTab.AddNewCondition"), ref newConditionType))
+        if (ImGuiEx.EnumCombo(Loc.Get("BuildTab.AddNewCondition"), ref newConditionType,
+                             Enum.GetValues<ConditionType>().ToDictionary(value => value, value => value.ToLocalizedString())))
             if (newConditionType != ConditionType.None)
                 return newConditionType switch
                 {
@@ -119,7 +120,7 @@ public class PathActionConditionNot : PathActionCondition
 
     public override IEnumerable<(Vector4 color, string text)> DrawStepEntry()
     {
-        yield return (new Vector4(1, 165 / 255f, 0, 1), "Not?");
+        yield return (new Vector4(1, 165 / 255f, 0, 1), Loc.Get("Runtime.UI.Not"));
 
         foreach ((Vector4 color, string text) step in this.condition.DrawStepEntry())
             yield return step;
@@ -165,11 +166,11 @@ public class PathActionConditionActionStatus : PathActionCondition
 
     public override void DrawConfig()
     {
-        ImGuiEx.EnumCombo("Action Type", ref this.type);
+        ImGuiEx.EnumCombo(Loc.Get("Runtime.Conditions.ActionType"), ref this.type);
         ImGui.SameLine();
-        ImGui.InputUInt("Action ID", ref this.id);
+        ImGui.InputUInt(Loc.Get("Runtime.Conditions.ActionID") + "###Action ID", ref this.id);
         ImGui.SameLine();
-        ImGui.InputUInt("Status Code", ref this.statusCode);
+        ImGui.InputUInt(Loc.Get("Runtime.Conditions.StatusCode") + "###Status Code", ref this.statusCode);
     }
 
     public override IEnumerable<(Vector4 color, string text)> DrawStepEntry()
@@ -206,13 +207,13 @@ public class PathActionConditionCollision : PathActionCondition
 
     public override void DrawConfig()
     {
-        ImGuiEx.EnumCombo("Instance Type", ref this.type);
+        ImGuiEx.EnumCombo(Loc.Get("Runtime.Conditions.InstanceType"), ref this.type);
         ImGui.SameLine();
 
         if(this.textInput.Length == 0)
             this.textInput = this.id.ToString("X");
 
-        if(ImGui.InputText("Layout Instance ID", ref this.textInput))
+        if(ImGui.InputText(Loc.Get("Runtime.Conditions.LayoutID") + "###Layout Instance ID", ref this.textInput))
             if (ulong.TryParse(this.textInput, NumberStyles.HexNumber, null, out ulong parsedId))
                 this.id = parsedId;
             else
@@ -246,11 +247,11 @@ public class PathActionConditionItemCount : PathActionCondition
 
     public override void DrawConfig()
     {
-        ImGuiEx.InputUint("itemId", ref this.itemId);
+        ImGuiEx.InputUint(Loc.Get("Runtime.Conditions.ItemID"), ref this.itemId);
         ImGui.SameLine();
-        ImGuiEx.Combo("Operation", ref this.operatorValue, operations.Keys);
+        ImGuiEx.Combo(Loc.Get("Runtime.Conditions.Operation"), ref this.operatorValue, operations.Keys);
         ImGui.SameLine();
-        ImGuiEx.InputUint("Quantity", ref this.quantity);
+        ImGuiEx.InputUint(Loc.Get("Runtime.Conditions.Quantity"), ref this.quantity);
     }
 
     public override IEnumerable<(Vector4 color, string text)> DrawStepEntry()
@@ -293,11 +294,12 @@ public class PathActionConditionObjectData : PathActionCondition
 
     public override void DrawConfig()
     {
-        ImGuiEx.InputUint("BaseId", ref this.baseId);
+        ImGuiEx.InputUint(Loc.Get("Runtime.Conditions.BaseID"), ref this.baseId);
         ImGui.SameLine();
-        ImGuiEx.EnumCombo("Property", ref this.property);
+        ImGuiEx.EnumCombo(Loc.Get("Runtime.Conditions.Property"), ref this.property,
+                          Enum.GetValues<ObjectDataProperty>().ToDictionary(value => value, value => value.ToLocalizedString()));
         ImGui.SameLine();
-        ImGui.InputInt("Value", ref this.value);
+        ImGui.InputInt(Loc.Get("Runtime.Conditions.Value") + "###Value", ref this.value);
     }
 
     public override IEnumerable<(Vector4 color, string text)> DrawStepEntry()
@@ -354,7 +356,8 @@ public class PathActionConditionDistance : PathActionCondition
 
     public override void DrawConfig()
     {
-        ImGuiEx.EnumCombo("origin", ref this.origin);
+        ImGuiEx.EnumCombo(Loc.Get("Runtime.Conditions.Origin"), ref this.origin,
+                          Enum.GetValues<DistanceLocationTypes>().ToDictionary(value => value, value => value.ToLocalizedString()));
 
         switch (this.origin)
         {
@@ -376,7 +379,7 @@ public class PathActionConditionDistance : PathActionCondition
                 this.originLoc = new Vector3(x, y, z);
                 ImGui.PopItemWidth();
                 ImGui.SameLine();
-                if (ImGui.Button("Position##originPosition"))
+                if (ImGui.Button(Loc.Get("Runtime.Conditions.Position") + "###Position##originPosition"))
                     this.originLoc = Player.Position;
                 break;
             case DistanceLocationTypes.Player:
@@ -385,7 +388,8 @@ public class PathActionConditionDistance : PathActionCondition
         }
 
 
-        ImGuiEx.EnumCombo("target", ref this.target);
+        ImGuiEx.EnumCombo(Loc.Get("Runtime.Conditions.Target"), ref this.target,
+                          Enum.GetValues<DistanceLocationTypes>().ToDictionary(value => value, value => value.ToLocalizedString()));
 
         switch (this.target)
         {
@@ -407,7 +411,7 @@ public class PathActionConditionDistance : PathActionCondition
                 this.targetLoc = new Vector3(x, y, z);
                 ImGui.PopItemWidth();
                 ImGui.SameLine();
-                if (ImGui.Button("Position##targetPosition"))
+                if (ImGui.Button(Loc.Get("Runtime.Conditions.Position") + "###Position##targetPosition"))
                     this.targetLoc = Player.Position;
                 break;
             case DistanceLocationTypes.Player:
@@ -415,9 +419,9 @@ public class PathActionConditionDistance : PathActionCondition
                 break;
         }
 
-        ImGuiEx.Combo("Operation", ref this.operatorValue, operations.Keys);
+        ImGuiEx.Combo(Loc.Get("Runtime.Conditions.Operation"), ref this.operatorValue, operations.Keys);
         ImGui.SameLine();
-        ImGui.InputFloat("Distance", ref this.distance);
+        ImGui.InputFloat(Loc.Get("Runtime.Conditions.Distance") + "###Distance", ref this.distance);
     }
 
     public override IEnumerable<(Vector4 color, string text)> DrawStepEntry()
@@ -440,7 +444,7 @@ public class PathActionConditionConditionFlag : PathActionCondition
     {
         Dictionary<ConditionFlag, string> dictionary = Enum.GetValues<ConditionFlag>().Distinct().
                                                             ToDictionary(value => value, value => $"({(int)value}) {value}");
-        ImGuiEx.EnumCombo("ConditionFlag", ref this.flag, names: dictionary);
+        ImGuiEx.EnumCombo(Loc.Get("Runtime.Conditions.Flag"), ref this.flag, names: dictionary);
     }
 
     public override IEnumerable<(Vector4 color, string text)> DrawStepEntry()
@@ -516,7 +520,7 @@ public class PathActionConditionToDo : PathActionCondition
 
     public override unsafe void DrawConfig()
     {
-        if(ImGui.BeginCombo("Objective", this.index.ToString()))
+        if(ImGui.BeginCombo(Loc.Get("Runtime.Conditions.Objective") + "###Objective", this.index.ToString()))
         {
             ContentDirector* cd = EventFramework.Instance()->GetContentDirector();
             if (cd != null)
@@ -533,9 +537,9 @@ public class PathActionConditionToDo : PathActionCondition
             ImGui.EndCombo();
         }
         ImGui.SameLine();
-        ImGuiEx.Combo("Operation", ref this.operatorValue, operations.Keys);
+        ImGuiEx.Combo(Loc.Get("Runtime.Conditions.Operation"), ref this.operatorValue, operations.Keys);
         ImGui.SameLine();
-        ImGui.InputInt("Count", ref this.count);
+        ImGui.InputInt(Loc.Get("Runtime.Conditions.Count") + "###Count", ref this.count);
     }
 
     public override IEnumerable<(Vector4 color, string text)> DrawStepEntry()

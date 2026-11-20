@@ -11,26 +11,27 @@ using ECommons.Throttlers;
 
 internal static class LocalizationManager
 {
-    private record Translation
+    private sealed class Translation
     {
-        public string Language { get; init; }
-
         private readonly Dictionary<string, string> keyed = [];
+        private readonly Dictionary<string, string> displayKeys = [];
 
-        public bool ready;
+        public bool IsReady => this.keyed.Count > 0;
 
         public Translation(string language)
         {
-            this.Language = language;
             this.LoadLanguage(language);
         }
 
         public string? GetTranslation(string key) =>
             this.keyed.GetValueOrDefault(key);
 
+        public string? GetDisplayKey(string text) =>
+            this.displayKeys.GetValueOrDefault(text);
+
         private void LoadLanguage(string language)
         {
-            string dirPath = Path.Combine(LOCALIZATION_PATH, language);
+            string dirPath = Path.Combine(LocalizationPath, language);
 
             if (!Directory.Exists(dirPath))
             {
@@ -62,9 +63,13 @@ internal static class LocalizationManager
                 }
             }
 
+            if (language == BASE_LANGUAGE)
+                foreach ((string key, string text) in this.keyed)
+                    if (key.StartsWith("Runtime.", StringComparison.Ordinal))
+                        this.displayKeys.TryAdd(text, key);
+
             Svc.Log.Info($"Loaded {this.keyed.Count} translations for {language} from {jsonFiles.Length} files");
 
-            this.ready = this.keyed.Count > 0;
             return;
 
             static void FlattenJson(Dictionary<string, object> data, string prefix, Dictionary<string, string> target)
@@ -88,37 +93,37 @@ internal static class LocalizationManager
     }
 
 
-    private static readonly Dictionary<string, Translation> translations = new();
+    private static readonly Dictionary<string, Translation> Translations = new();
 
-    private static Translation ActiveTranslation => translations[ConfigurationMain.Instance.Language];
-    private static Translation BaseTranslation => translations[BASE_LANGUAGE];
+    private static Translation ActiveTranslation => Translations[ConfigurationMain.Instance.Language];
+    private static Translation BaseTranslation => Translations[BASE_LANGUAGE];
 
     public const string BASE_LANGUAGE = "en-US";
 
-    private static readonly string LOCALIZATION_PATH;
+    private static readonly string LocalizationPath;
 
-    internal static string[] availableLanguages = ["en-US"];
+    internal static string[] AvailableLanguages = ["en-US"];
 
     static LocalizationManager() => 
-        LOCALIZATION_PATH = Path.Combine(PluginInterface.AssemblyLocation.Directory!.FullName, "Localization");
+        LocalizationPath = Path.Combine(PluginInterface.AssemblyLocation.Directory!.FullName, "Localization");
 
     internal static void Initialize()
     {
         List<string> languages = [];
-        foreach (string directory in Directory.EnumerateDirectories(LOCALIZATION_PATH, "*", SearchOption.TopDirectoryOnly))
+        foreach (string directory in Directory.EnumerateDirectories(LocalizationPath, "*", SearchOption.TopDirectoryOnly))
         {
             DirectoryInfo info = new(directory);
 
             Translation translation = new(info.Name);
-            if(translation.ready)
+            if(translation.IsReady)
             {
-                translations[info.Name] = translation;
+                Translations[info.Name] = translation;
                 languages.Add(info.Name);
             }
         }
-        availableLanguages = languages.ToArray();
+        AvailableLanguages = languages.ToArray();
 
-        if (!translations.ContainsKey(BASE_LANGUAGE))
+        if (!Translations.ContainsKey(BASE_LANGUAGE))
             Svc.Log.Error("Languages broken");
 
         SetLanguage(ConfigurationMain.Instance.Language, true);
@@ -129,9 +134,10 @@ internal static class LocalizationManager
         if (!force && ConfigurationMain.Instance.Language == language)
             return;
 
-        //translations.Clear();
+        //Translations.Clear();
 
         ConfigurationMain.Instance.Language = language;
+        Plugin.RefreshCommandHelp();
         Svc.Log.Info($"Language changed to: {language}");
     }
 
@@ -155,7 +161,7 @@ internal static class LocalizationManager
         return key;
     }
 
-    internal static string Get(string key, params object[] args)
+    internal static string Get(string key, params object?[] args)
     {
         string template = Get(key);
         try
@@ -168,14 +174,26 @@ internal static class LocalizationManager
             return template;
         }
     }
+
+    internal static string DisplayText(string text)
+    {
+        if (!Translations.TryGetValue(BASE_LANGUAGE, out Translation? baseTranslation) ||
+            baseTranslation.GetDisplayKey(text) is not { } key)
+            return text;
+
+        return Get(key);
+    }
 }
 
 // Alias for shorter syntax
 internal static class Loc
 {
+    internal static string DisplayText(string text) =>
+        LocalizationManager.DisplayText(text);
+
     internal static string Get(string key) =>
         LocalizationManager.Get(key);
 
-    internal static string Get(string key, params object[] args) =>
+    internal static string Get(string key, params object?[] args) =>
         LocalizationManager.Get(key, args);
 }

@@ -12,11 +12,16 @@ namespace AutoDuty.Helpers
         internal static Vector3 LastPosition = Vector3.Zero;
         internal static long LastPositionUpdate = 0;
 
-        internal static Vector3 LastStuckPosition       = Vector3.Zero;
         internal static long    LastStuckPositionUpdate = 0;
 
         private static byte counter = 0;
         private static int  index   = 0;
+
+        internal static void ResetMovement()
+        {
+            LastPosition = Player.Position;
+            LastPositionUpdate = Environment.TickCount64;
+        }
 
         internal static bool IsStuck(out byte count)
         {
@@ -24,23 +29,12 @@ namespace AutoDuty.Helpers
             if (!Player.Available) 
                 return false;
 
-            if (!VNavmesh_IPCSubscriber.Path_IsRunning)
-            {
-                LastPositionUpdate = Environment.TickCount64;
-            }
-            else
-            {
-                if (Vector3.DistanceSquared(LastPosition, Player.Position) > 1f)
-                {
-                    LastPositionUpdate = Environment.TickCount64;
-                    LastPosition       = Player.Position;
-                }
-            }
-
+            if (!VNavmesh_IPCSubscriber.Path_IsRunning || VNavmesh_IPCSubscriber.SimpleMove_PathfindInProgress ||
+                Vector3.DistanceSquared(LastPosition, Player.Position) > 1f)
+                ResetMovement();
 
             if (Environment.TickCount64 - LastPositionUpdate > Configuration.DutyConfig.Stuck.MinStuckTime && EzThrottler.Throttle("RequeueMoveTo", 1000))
             {
-                LastStuckPosition       = Player.Position;
                 LastStuckPositionUpdate = Environment.TickCount64;
 
                 count = counter++;

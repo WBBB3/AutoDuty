@@ -43,7 +43,7 @@ namespace AutoDuty.Managers
             ("<-- Comment -->", "Adds a Comment to the path; AutoDuty will do nothing but display them.", []),
             ("Wait", "Adds a Wait (for x milliseconds) step to the path; after moving to the position, AutoDuty will wait x milliseconds.", ["how long?"]),
             ("WaitFor","Adds a WaitFor (Condition) step to the path; after moving to the position, AutoDuty will wait for a condition from the following list:\nCombat - waits until in combat\nIsReady - waits until the player is ready\nIsValid - waits until the player is valid\nIsOccupied - waits until the player is occupied\nBNpcInRadius - waits until a battle npc either spawns or path's into the radius specified", ["for?"]),
-            ("Boss", "Adds a Boss step to the path; after (and while) moving to the position, AutoDuty will attempt to find the boss object. If not found, AD will wait 10s at the position for the boss to spawn and will then Invoke the Boss Action.", ["Loot Loc","Loot Range"]),
+            ("Boss", "Approaches the specified position, finds and targets the boss, then waits for combat. Pauses on a 60-second wait timeout without skipping the boss.", ["Loot Loc","Loot Range"]),
             ("Interactable", "Adds an Interactable step to the path; after moving to within 2y of the position, AutoDuty will interact with the object specified (recommended to input DataId) until either the object is no longer targetable, you meet certain conditions, or a YesNo/Talk addon appears", ["interact with? (DataID)"]),
             ("TreasureCoffer", "Adds a TreasureCoffer flag to the path; AutoDuty will loot any treasure coffers automatically if it gets within interact range of one (while Config Loop Option is on), this is just a flag to mark the positions of Treasure Coffers.\nNote: AutoDuty will ignore this Path entry when Looting is disabled entirely or Boss Loot Only is enabled.\nExample: TreasureCoffer|3.21, 6.06, -97.63|", []),
             ("SelectYesno", "Adds a SelectYesNo step to the path; after moving to the position, AutoDuty will click Yes or No on this addon", ["yes or no?"]),
@@ -117,7 +117,7 @@ namespace AutoDuty.Managers
                 }
             }
 
-            Plugin.action = $"ConditionAction: {conditionActionArray[0]}, {conditionActionArray[1]}";
+            Plugin.action = Loc.Get("Runtime.Status.ConditionAction", conditionActionArray[0], conditionActionArray[1]);
 
             string? condition = conditionActionArray[0];
             string[] conditionArray = [];
@@ -296,7 +296,7 @@ namespace AutoDuty.Managers
                 return;
 
             bool boolTrueFalse = action.Arguments[0].Equals("true", StringComparison.InvariantCultureIgnoreCase);
-            Plugin.action = $"StopForCombat: {action.Arguments[0]}";
+            Plugin.action = Loc.Get("Runtime.Status.StopCombat", action.Arguments[0]);
 
             this.StopForCombat(boolTrueFalse, action.Arguments.Count <= 1 || action.Arguments[1] != "noWait");
         }
@@ -326,7 +326,7 @@ namespace AutoDuty.Managers
 
         public unsafe void Jump(PathAction action)
         {
-            Plugin.action = $"Jumping";
+            Plugin.action = Loc.Get("Runtime.Actions.Jump");
 
             if (int.TryParse(action.Arguments[0], out int wait) && wait > 0)
             {
@@ -347,7 +347,7 @@ namespace AutoDuty.Managers
 
         public unsafe void JumpTo(PathAction action)
         {
-            Plugin.action = $"Jumping To {action.Arguments[0]}";
+            Plugin.action = Loc.Get("Runtime.Status.JumpTo", action.Arguments[0]);
             if (!action.Arguments[0].TryGetVector3(out Vector3 position))
                 return;
             int wait = 100;
@@ -366,7 +366,7 @@ namespace AutoDuty.Managers
         {
             if (!Player.Available)
                 return;
-            Plugin.action = $"ChatCommand: {action.Arguments[0]}";
+            Plugin.action = Loc.Get("Runtime.Status.Chat", action.Arguments[0]);
             taskManager.Enqueue(() => Chat.ExecuteCommand(action.Arguments[0]), "ChatCommand");
             taskManager.Enqueue(() => Plugin.action = "");
         }
@@ -375,7 +375,7 @@ namespace AutoDuty.Managers
         {
             if (!Player.Available)
                 return;
-            Plugin.action = $"AutoMove For {action.Arguments[0]}";
+            Plugin.action = Loc.Get("Runtime.Status.Move", action.Arguments[0]);
             uint movementMode = Svc.GameConfig.UiControl.TryGetUInt("MoveMode", out uint mode) ? mode : 0;
             taskManager.Enqueue(() => { if (movementMode == 1) Svc.GameConfig.UiControl.Set("MoveMode", 0); }, "AutoMove-MoveMode");
             taskManager.Enqueue(() => Chat.ExecuteCommand("/automove on"), "AutoMove-On");
@@ -388,7 +388,7 @@ namespace AutoDuty.Managers
 
         public void Wait(PathAction action)
         {
-            Plugin.action = $"Wait: {action.Arguments[0]}";
+            Plugin.action = Loc.Get("Runtime.Status.Wait", action.Arguments[0]);
             this.Wait(Convert.ToInt32(action.Arguments[0]));
             taskManager.Enqueue(() => Plugin.action = "");
         }
@@ -405,7 +405,7 @@ namespace AutoDuty.Managers
 
         public unsafe void WaitFor(PathAction action)
         {
-            Plugin.action = $"WaitFor: {action.Arguments[0]}";
+            Plugin.action = Loc.Get("Runtime.Status.WaitFor", action.Arguments[0]);
             string[]? waitForWhats = action.Arguments[0].Split(';');
             switch (waitForWhats[0])
             {
@@ -476,7 +476,7 @@ namespace AutoDuty.Managers
 
         public void SelectYesno(PathAction action)
         {
-            taskManager.Enqueue(() => Plugin.action = $"SelectYesno: {action.Arguments[0]}", "SelectYesno");
+            taskManager.Enqueue(() => Plugin.action = Loc.Get("Runtime.Status.YesNo", action.Arguments[0]), "SelectYesno");
             taskManager.Enqueue(() => AddonHelper.ClickSelectYesno(action.Arguments[0].ToUpper().Equals("YES")), "SelectYesno");
             taskManager.EnqueueDelay(500);
             taskManager.Enqueue(() => !IsCasting, "SelectYesno");
@@ -484,7 +484,7 @@ namespace AutoDuty.Managers
         }
         public void SelectString(PathAction action)
         {
-            taskManager.Enqueue(() => Plugin.action = $"SelectString: {action.Arguments[0]}, {action.Note}", "SelectString");
+            taskManager.Enqueue(() => Plugin.action = Loc.Get("Runtime.Status.String", action.Arguments[0], action.Note), "SelectString");
             taskManager.Enqueue(() => AddonHelper.ClickSelectString(Convert.ToInt32(action.Arguments[0])), "SelectString");
             taskManager.EnqueueDelay(500);
             taskManager.Enqueue(() => !IsCasting, "SelectString");
@@ -492,7 +492,7 @@ namespace AutoDuty.Managers
         }
         public void SelectJournalResult(PathAction action)
         {
-            taskManager.Enqueue(() => Plugin.action = $"JournalResult: {action.Arguments[0]}, {action.Note}", "JournalResult");
+            taskManager.Enqueue(() => Plugin.action = Loc.Get("Runtime.Status.Journal", action.Arguments[0], action.Note), "JournalResult");
             taskManager.Enqueue(() => AddonHelper.SelectJournalResult(Convert.ToBoolean(action.Arguments[0])), "JournalResult");
             taskManager.EnqueueDelay(500);
             taskManager.Enqueue(() => !IsCasting, "JournalResult");
@@ -504,7 +504,7 @@ namespace AutoDuty.Managers
             if (!TryGetObjectIdRegex(action.Arguments[0], out string? objectDataId)) return;
 
             IGameObject? gameObject = null;
-            Plugin.action = $"MoveToObject: {objectDataId}";
+            Plugin.action = Loc.Get("Runtime.Status.Object", objectDataId);
 
             taskManager.Enqueue(() => TryGetObjectByDataId(uint.Parse(objectDataId), out gameObject), "MoveToObject-GetGameObject");
             taskManager.Enqueue(() => MovementHelper.Move(gameObject), "MoveToObject-Move", new TaskManagerConfiguration(int.MaxValue));
@@ -533,7 +533,7 @@ namespace AutoDuty.Managers
                 return;
 
             IGameObject? gameObject = null;
-            Plugin.action = $"Target: {objectDataId}";
+            Plugin.action = Loc.Get("Runtime.Status.Target", objectDataId);
 
             taskManager.Enqueue(() => TryGetObjectByDataId(uint.Parse(objectDataId), out gameObject), "Target-GetGameObject");
             taskManager.Enqueue(() => this.TargetCheck(gameObject),                                   "Target-Check");
@@ -548,7 +548,7 @@ namespace AutoDuty.Managers
             if (!uint.TryParse(action.Arguments[0], out uint range))
                 return;
             
-            Plugin.action = $"Killing in {range}y";
+            Plugin.action = Loc.Get("Runtime.Status.Kill", range);
 
             taskManager.Enqueue(() => BossMod_IPCSubscriber.SetMovement(true), "KillInRange-StopForCombat");
 
@@ -700,10 +700,10 @@ namespace AutoDuty.Managers
                 return;
 
             IGameObject? gameObject = null;
-            Plugin.action = $"Interactable";
+            Plugin.action = Loc.Get("Runtime.Actions.Interact");
             taskManager.Enqueue(() => Player.Character->InCombat && (Plugin.DutyData?.StopForCombat ?? true) || 
                                       (gameObject = Svc.Objects.Where(x => x.BaseId.EqualsAny(dataIds) && x.IsTargetable).OrderBy(GetDistanceToPlayer).FirstOrDefault()) != null, "Interactable-GetGameObjectUnlessInCombat");
-            taskManager.Enqueue(() => { Plugin.action = $"Interactable: {gameObject?.BaseId}"; }, "Interactable-SetActionVar");
+            taskManager.Enqueue(() => { Plugin.action = Loc.Get("Runtime.Status.Interact", gameObject?.BaseId); }, "Interactable-SetActionVar");
             taskManager.Enqueue(() =>
             {
                 if (Player.Character->InCombat && (Plugin.DutyData?.StopForCombat ?? true))
@@ -737,22 +737,75 @@ namespace AutoDuty.Managers
             return false;
         }
 
-        private static unsafe bool BossMoveCheck(Vector3 bossV3)
+        private static bool BossFindCheck(Vector3 bossPosition)
         {
-            if (Plugin.DutyData?.bossObject != null)
+            if (Plugin.Stage == Stage.Paused || !IsReady || Plugin.DutyData == null)
+                return false;
+
+            Plugin.DutyData.bossObject = GetBossObject(position: bossPosition.LengthSquared() > float.Epsilon ? bossPosition : null);
+            if (Plugin.DutyData.bossObject is not { IsTargetable: true } boss)
             {
-                if (Plugin.DutyData.bossObject.Struct()->InCombat)
-                {
-                    VNavmesh_IPCSubscriber.Path_Stop();
-                    return true;
-                }
-                MovementHelper.Move(Plugin.DutyData.bossObject.Position);
+                MovementHelper.Move(bossPosition);
                 return false;
             }
 
-            MovementHelper.Move(bossV3);
+            Svc.Log.Info($"Boss acquired: {boss.Name.TextValue}, DataId={boss.BaseId}, Position={boss.Position}");
+            return true;
+        }
+
+        private static bool BossMoveCheck(Vector3 bossPosition)
+        {
+            if (Plugin.Stage == Stage.Paused)
+                return false;
+
+            // Observe combat before refreshing the target: a defeated boss may already have disappeared.
+            if (Svc.Condition[ConditionFlag.InCombat])
+            {
+                VNavmesh_IPCSubscriber.Path_Stop();
+                return true;
+            }
+
+            IBattleChara? boss = Plugin.DutyData?.bossObject;
+            if (boss != null && boss.IsValid() && (boss.IsDead || boss.CurrentHp == 0))
+            {
+                VNavmesh_IPCSubscriber.Path_Stop();
+                Svc.Log.Info($"Boss defeated before combat wait: {boss.Name.TextValue}, DataId={boss.BaseId}");
+                return true;
+            }
+
+            if (!IsReady)
+                return false;
+
+            if (boss == null || !boss.IsValid() || !boss.IsTargetable)
+            {
+                if (!BossFindCheck(bossPosition))
+                    return false;
+                boss = Plugin.DutyData!.bossObject!;
+            }
+
+            if (Svc.Targets.Target?.GameObjectId != boss.GameObjectId)
+                Svc.Targets.Target = boss;
+
+            if (GetBattleDistanceToPlayer(boss) <= JobRange)
+                VNavmesh_IPCSubscriber.Path_Stop();
+            else
+                MovementHelper.Move(boss, lastPointTollerance: Player.Object!.HitboxRadius + boss.HitboxRadius + JobRange);
             return false;
         }
+
+        private static TaskManagerConfiguration BossWaitConfiguration() => new(60_000, abortOnTimeout: true, timeoutSilently: false)
+        {
+            OnTaskTimeout = (TaskManagerTask task, ref long remainingTimeMS) =>
+            {
+                // Keep the failed step for an explicit resume instead of skipping this boss.
+                remainingTimeMS = 60_000;
+                if (!IsReady)
+                    return;
+
+                Svc.Log.Error($"Boss step timed out: {task.Name}, index={Plugin.indexer}, player={Player.Position}, boss={Plugin.DutyData?.bossObject?.Name.TextValue ?? "none"}. Navigation paused; the boss step has not been skipped.");
+                Plugin.Stage = Stage.Paused;
+            }
+        };
 
         private void BossLoot(List<IGameObject>? gameObjects, int index)
         {
@@ -777,16 +830,15 @@ namespace AutoDuty.Managers
 
         public void Boss(PathAction action)
         {
-            Svc.Log.Info($"Starting Action Boss: {Plugin.DutyData?.bossObject?.Name.TextValue ?? "null"}");
+            Svc.Log.Info($"Starting Action Boss: index={Plugin.indexer}, position={action.Position}");
             int index = 0;
             List<IGameObject>? treasureCofferObjects = null;
             Plugin.skipTreasureCoffer = false;
             this.StopForCombat(true, false);
-            taskManager.Enqueue(() => (Plugin.DutyData?.bossObject = GetBossObject(position: action.Position.LengthSquared() > float.Epsilon ? action.Position : null)) != null, "Boss-GetBossObject");
-            taskManager.Enqueue(() => BossMoveCheck(action.Position),                                                                                                            "Boss-MoveCheck");
-            taskManager.Enqueue(() => Plugin.action      = $"Boss: {Plugin.DutyData?.bossObject?.Name.TextValue ?? ""}",                                                         "Boss-SetActionVar");
+            taskManager.Enqueue(() => BossFindCheck(action.Position), "Boss-GetBossObject", BossWaitConfiguration());
+            taskManager.Enqueue(() => Plugin.action      = Loc.Get("Runtime.Status.Boss", Plugin.DutyData?.bossObject?.Name.TextValue ?? ""),                                                         "Boss-SetActionVar");
             taskManager.Enqueue(() => Svc.Targets.Target = Plugin.DutyData?.bossObject,                                                                                          "Boss-SetTarget");
-            taskManager.Enqueue(() => Svc.Condition[ConditionFlag.InCombat],                                                                                                     "Boss-WaitInCombat");
+            taskManager.Enqueue(() => BossMoveCheck(action.Position), "Boss-ApproachAndWaitForCombat", BossWaitConfiguration());
             taskManager.Enqueue(() => BossCheck(),                                                                                                                               "Boss-BossCheck", new TaskManagerConfiguration(int.MaxValue));
             taskManager.Enqueue(() => { Plugin.DutyData?.bossObject = null; },                                                                                                   "Boss-ClearBossObject");
 

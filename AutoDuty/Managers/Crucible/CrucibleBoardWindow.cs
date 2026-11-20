@@ -28,9 +28,12 @@ namespace AutoDuty.Managers
 
         private const int LabelWidth = 12;
 
-        public CrucibleBoardWindow() : base("Crucible Board###AutoDutyCrucibleBoard", ImGuiWindowFlags.AlwaysAutoResize)
+        public CrucibleBoardWindow() : base(Loc.Get("Runtime.UI.Board") + "###AutoDutyCrucibleBoard", ImGuiWindowFlags.AlwaysAutoResize)
         {
         }
+
+        public override void PreDraw() =>
+            this.WindowName = Loc.Get("Runtime.UI.Board") + "###AutoDutyCrucibleBoard";
 
         private static Vector4 Colour(CrucibleStopKind kind) => kind switch
         {
@@ -55,21 +58,21 @@ namespace AutoDuty.Managers
 
             CrucibleBoardStop? here = board.StopPlayerIsOn();
 
-            ImGuiEx.Text($"{board.Name}  (board {board.BoardNumber})");
-            ImGuiEx.Text(here != null ? $"You are on: {here.Label}" : "You are off the board (fight arena?)");
+            ImGuiEx.Text(Loc.Get("Runtime.UI.BoardNumber", board.Name, board.BoardNumber));
+            ImGuiEx.Text(here != null ? Loc.Get("Runtime.UI.BoardPosition", here.Label) : Loc.Get("Runtime.UI.OffBoard"));
 
             if(here != null)
             {
                 IEnumerable<CrucibleBoardStop> stops                  = [];
                 if(board.HasCampBeforeNextFight(here, ref stops))
                 {
-                    ImGuiEx.Text($"There is a camp before the next fight");
+                    ImGuiEx.Text(Loc.Get("Runtime.UI.CampAhead"));
                     ImGui.Indent();
-                    ImGui.Text("Path: " + string.Join("|", stops.Select(cbs => cbs.Label)));
+                    ImGui.Text(Loc.Get("Runtime.UI.Path") + string.Join("|", stops.Select(cbs => cbs.Label)));
                     ImGui.Unindent();
                 }
                 else
-                    ImGuiEx.Text($"There is no camp before the next fight");
+                    ImGuiEx.Text(Loc.Get("Runtime.UI.NoCampAhead"));
             }
 
             ImGui.Separator();

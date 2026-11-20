@@ -98,7 +98,7 @@ public abstract class LoopActionConfig<C> : LoopActionConfig where C : LoopActio
 
     public abstract string         OverlayName     { get; }
     public virtual  ExternalPlugin RequiredPlugins => ExternalPlugin.None;
-    public virtual  string         ActionText      => "Executing: " + Name;
+    public virtual  string         ActionText      => Loc.Get("Runtime.Executing", Loc.DisplayText(Name));
     public override bool           Locked          => false;
     public virtual  string?        HelpText        => null;
 
@@ -154,7 +154,7 @@ public abstract class LoopActionConfig<C> : LoopActionConfig where C : LoopActio
             ImGui.AlignTextToFramePadding();
         }
 
-        ImGui.Text(Name);
+        ImGui.Text(Loc.DisplayText(Name));
         __.Dispose();
         if(this.HelpText != null)
             ImGuiHelper.HelpMarker(this.HelpText);
@@ -240,7 +240,7 @@ public class AutoEquipLoopActionConfig : ActiveLoopActionConfig<AutoEquipHelper,
     {
         
         ImGui.PushItemWidth(ImGui.GetContentRegionAvail().X / 3 * 2);
-        if (ImGui.BeginCombo("##AutoEquipRecommendedSource", this.RecommendedGearSource.ToCustomString()))
+        if (ImGui.BeginCombo("##AutoEquipRecommendedSource", Loc.DisplayText(this.RecommendedGearSource.ToCustomString())))
         {
             foreach (GearsetUpdateSource updateSource in Enum.GetValues(typeof(GearsetUpdateSource)))
                 using (ImGuiHelper.RequiresPlugin(updateSource switch
@@ -250,7 +250,7 @@ public class AutoEquipLoopActionConfig : ActiveLoopActionConfig<AutoEquipHelper,
                            _ => ExternalPlugin.None
                        }, "GearSet", inline: true))
                 {
-                    if (ImGui.Selectable(updateSource.ToCustomString(), this.RecommendedGearSource == updateSource, flags: ImGuiSelectableFlags.AllowItemOverlap))
+                    if (ImGui.Selectable($"{Loc.DisplayText(updateSource.ToCustomString())}###{updateSource}", this.RecommendedGearSource == updateSource, flags: ImGuiSelectableFlags.AllowItemOverlap))
                     {
                         this.RecommendedGearSource = updateSource;
                         ConfigurationProfileV2.Save();
@@ -343,8 +343,11 @@ public class RepairLoopActionConfig : ActiveLoopActionConfig<RepairHelper, Repai
             ImGui.Text(Loc.Get("LoopActions.Repair.PreferredRepairNPC"));
             ImGuiComponents.HelpMarker(Loc.Get("LoopActions.Repair.PreferredRepairNPCHelp"));
             ImGui.PushItemWidth(ImGui.GetContentRegionAvail().X);
+            string preferredNPCName = this.PreferredRepairNPC is { } preferredNPC
+                                          ? Svc.Data.GetExcelSheet<ENpcResident>().GetRowOrDefault(preferredNPC.DataId)?.Singular.ToString() ?? preferredNPC.Name
+                                          : string.Empty;
             if (ImGui.BeginCombo("##PreferredRepair", this.PreferredRepairNPC != null ?
-                                     $"{CultureInfo.InvariantCulture.TextInfo.ToTitleCase(this.PreferredRepairNPC.Name.ToLowerInvariant())} ({Svc.Data.GetExcelSheet<TerritoryType>()?.GetRowOrDefault(this.PreferredRepairNPC.TerritoryType)?.PlaceName.ValueNullable?.Name.ToString()})  ({MapHelper.ConvertWorldXZToMap(this.PreferredRepairNPC.Position.ToVector2(), Svc.Data.GetExcelSheet<TerritoryType>().GetRow(this.PreferredRepairNPC.TerritoryType).Map.Value!).X.ToString("0.0", CultureInfo.InvariantCulture)}, {MapHelper.ConvertWorldXZToMap(this.PreferredRepairNPC.Position.ToVector2(), Svc.Data.GetExcelSheet<TerritoryType>().GetRow(this.PreferredRepairNPC.TerritoryType).Map.Value).Y.ToString("0.0", CultureInfo.InvariantCulture)})" :
+                                     $"{CultureInfo.InvariantCulture.TextInfo.ToTitleCase(preferredNPCName.ToLowerInvariant())} ({Svc.Data.GetExcelSheet<TerritoryType>()?.GetRowOrDefault(this.PreferredRepairNPC.TerritoryType)?.PlaceName.ValueNullable?.Name.ToString()})  ({MapHelper.ConvertWorldXZToMap(this.PreferredRepairNPC.Position.ToVector2(), Svc.Data.GetExcelSheet<TerritoryType>().GetRow(this.PreferredRepairNPC.TerritoryType).Map.Value!).X.ToString("0.0", CultureInfo.InvariantCulture)}, {MapHelper.ConvertWorldXZToMap(this.PreferredRepairNPC.Position.ToVector2(), Svc.Data.GetExcelSheet<TerritoryType>().GetRow(this.PreferredRepairNPC.TerritoryType).Map.Value).Y.ToString("0.0", CultureInfo.InvariantCulture)})" :
                                      Loc.Get("LoopActions.Repair.GrandCompanyInn")))
             {
                 if (ImGui.Selectable(Loc.Get("LoopActions.Repair.GrandCompanyInn"), this.PreferredRepairNPC == null))
@@ -780,7 +783,7 @@ public class CofferOpenLoopActionConfig : ActiveLoopActionConfig<CofferHelper, C
 
                 foreach (KeyValuePair<uint, string> item in this.Blacklist)
                 {
-                    ImGui.Selectable($"{item.Value}");
+                    ImGui.Selectable($"{Svc.Data.GetExcelSheet<Item>().GetRowOrDefault(item.Key)?.Name.ToString() ?? item.Value}###{item.Key}");
                     if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
                     {
                         this.Blacklist.Remove(item);
@@ -807,7 +810,7 @@ public class ShopLoopActionConfig : ActiveLoopActionConfig<ShopHelper, ShopLoopA
     public override void OnGuiSettings()
     {
         Knightshopper_IPCSubscriber.CurrencyId currency = this.Currency;
-        if(ImGuiEx.EnumCombo(Loc.Get("LoopActions.Shop.CurrencySelection"), ref currency, Enum.GetValues<Knightshopper_IPCSubscriber.CurrencyId>().ToDictionary(ci => ci, ci => ci.ToCustomString())))
+        if(ImGuiEx.EnumCombo(Loc.Get("LoopActions.Shop.CurrencySelection"), ref currency, Enum.GetValues<Knightshopper_IPCSubscriber.CurrencyId>().ToDictionary(ci => ci, ci => Loc.DisplayText(ci.ToCustomString()))))
         {
             this.Currency = currency;
             ConfigurationProfileV2.Save();
@@ -936,13 +939,13 @@ public class ConsumeItemsLoopActionConfig : LoopActionConfig<ConsumeItemsLoopAct
                               Name     = x.Name.ToString(),
                               CanBeHq  = x.CanBeHq
                           }),
-        new() { StatusId = 1086, ItemId = 14945, Name = "Squadron Enlistment Manual", CanBeHq       = false },
-        new() { StatusId = 1080, ItemId = 14948, Name = "Squadron Battle Manual", CanBeHq           = false },
-        new() { StatusId = 1081, ItemId = 14949, Name = "Squadron Survival Manual", CanBeHq         = false },
-        new() { StatusId = 1082, ItemId = 14950, Name = "Squadron Engineering Manual", CanBeHq      = false },
-        new() { StatusId = 1083, ItemId = 14951, Name = "Squadron Spiritbonding Manual", CanBeHq    = false },
-        new() { StatusId = 1084, ItemId = 14952, Name = "Squadron Rationing Manual", CanBeHq        = false },
-        new() { StatusId = 1085, ItemId = 14953, Name = "Squadron Gear Maintenance Manual", CanBeHq = false }
+        new() { StatusId = 1086, ItemId = 14945, Name = Svc.Data.GetExcelSheet<Item>().GetRowOrDefault(14945)?.Name.ToString() ?? "Squadron Enlistment Manual", CanBeHq       = false },
+        new() { StatusId = 1080, ItemId = 14948, Name = Svc.Data.GetExcelSheet<Item>().GetRowOrDefault(14948)?.Name.ToString() ?? "Squadron Battle Manual", CanBeHq           = false },
+        new() { StatusId = 1081, ItemId = 14949, Name = Svc.Data.GetExcelSheet<Item>().GetRowOrDefault(14949)?.Name.ToString() ?? "Squadron Survival Manual", CanBeHq         = false },
+        new() { StatusId = 1082, ItemId = 14950, Name = Svc.Data.GetExcelSheet<Item>().GetRowOrDefault(14950)?.Name.ToString() ?? "Squadron Engineering Manual", CanBeHq      = false },
+        new() { StatusId = 1083, ItemId = 14951, Name = Svc.Data.GetExcelSheet<Item>().GetRowOrDefault(14951)?.Name.ToString() ?? "Squadron Spiritbonding Manual", CanBeHq    = false },
+        new() { StatusId = 1084, ItemId = 14952, Name = Svc.Data.GetExcelSheet<Item>().GetRowOrDefault(14952)?.Name.ToString() ?? "Squadron Rationing Manual", CanBeHq        = false },
+        new() { StatusId = 1085, ItemId = 14953, Name = Svc.Data.GetExcelSheet<Item>().GetRowOrDefault(14953)?.Name.ToString() ?? "Squadron Gear Maintenance Manual", CanBeHq = false }
     ];
 
     private static string consumableItemsItemNameInput = "";
@@ -1034,7 +1037,7 @@ public class ConsumeItemsLoopActionConfig : LoopActionConfig<ConsumeItemsLoopAct
             KeyValuePair<ushort, ConsumableItem> removeItem = new();
             foreach (KeyValuePair<ushort, ConsumableItem> item in this.AutoConsumeItemsList)
             {
-                ImGui.Selectable($"{item.Value.Name}");
+                ImGui.Selectable($"{Svc.Data.GetExcelSheet<Item>().GetRowOrDefault(item.Value.ItemId)?.Name.ToString() ?? item.Value.Name}###{item.Key}");
                 if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
                 {
                     boolRemoveItem = true;
@@ -1084,7 +1087,7 @@ public class ExecuteCommandsLoopActionConfig : LoopActionConfig<ExecuteCommandsL
     {
         ImGui.Indent();
         ImGui.PushItemWidth(ImGui.GetContentRegionAvail().X - 185 * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputTextWithHint($"##Commands{checkbox}_{id}", "enter command starting with /", ref curCommand, 500, ImGuiInputTextFlags.EnterReturnsTrue))
+        if (ImGui.InputTextWithHint($"##Commands{checkbox}_{id}", Loc.Get("Runtime.UI.CommandHint"), ref curCommand, 500, ImGuiInputTextFlags.EnterReturnsTrue))
             if (!curCommand.IsNullOrEmpty() && curCommand[0] == '/' && (ImGui.IsKeyDown(ImGuiKey.Enter) || ImGui.IsKeyDown(ImGuiKey.KeypadEnter)))
             {
                 commands.Add(curCommand);
@@ -1097,7 +1100,7 @@ public class ExecuteCommandsLoopActionConfig : LoopActionConfig<ExecuteCommandsL
         ImGui.SameLine(0, 5);
         using (ImRaii.Disabled(curCommand.IsNullOrEmpty() || curCommand[0] != '/'))
         {
-            if (ImGui.Button($"Add Command##CommandButton{checkbox}_{id}"))
+            if (ImGui.Button(Loc.Get("Runtime.UI.AddCommand") + $"###CommandButton{checkbox}_{id}"))
             {
                 commands.Add(curCommand);
                 ConfigurationProfileV2.Save();
@@ -1311,10 +1314,10 @@ public class PlaySoundLoopActionConfig : LoopActionConfig<PlaySoundLoopActionCon
 
         ImGui.SameLine(0, 10);
         ImGui.PushItemWidth(150 * ImGuiHelpers.GlobalScale);
-        if (ImGui.BeginCombo("##ConfigEndSoundMethod", this.SoundEnum.ToName()))
+        if (ImGui.BeginCombo("##ConfigEndSoundMethod", Loc.DisplayText(this.SoundEnum.ToName())))
         {
             foreach (Sounds sound in validSounds)
-                if (ImGui.Selectable(sound.ToName()))
+                if (ImGui.Selectable($"{Loc.DisplayText(sound.ToName())}###{sound}"))
                 {
                     this.SoundEnum = sound;
                     SoundHelper.StartSound(sound);

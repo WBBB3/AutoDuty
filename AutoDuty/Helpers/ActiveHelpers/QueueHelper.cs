@@ -33,7 +33,7 @@ namespace AutoDuty.Helpers
             _dutyMode = DutyMode.None;
             Svc.Log.Info("Queueing: Accepting only");
             Instance.Start();
-            Plugin.action = "Queueing: Waiting to accept";
+            Plugin.action = Loc.Get("Runtime.Actions.WaitQueue");
         }
 
         internal static void Invoke(Content? content, DutyMode dutyMode)
@@ -45,12 +45,12 @@ namespace AutoDuty.Helpers
                 Svc.Log.Info($"Queueing: {dutyMode}: {content.Name}");
 
                 Instance.Start();
-                Plugin.action = $"Queueing {_dutyMode}: {content.Name}";
+                Plugin.action = Loc.Get("Runtime.Status.Queue", Loc.Get($"MainTab.DutyModes.{_dutyMode}"), content.Name);
             }
         }
 
         public override string Name        => nameof(QueueHelper);
-        public override string DisplayName => $"Queueing {_dutyMode}: {_content?.Name}";
+        public override string DisplayName => Loc.Get("Runtime.Status.Queue", Loc.Get($"MainTab.DutyModes.{_dutyMode}"), _content?.Name);
 
         internal override void Stop()
         {
@@ -232,22 +232,18 @@ namespace AutoDuty.Helpers
             if (dutyList == null || dutyList->Items.LongCount == 0)
                 return;
 
-            StdVector<Pointer<AtkComponentTreeListItem>> vectorDutyListItems           = dutyList->Items;
-            List<AtkComponentTreeListItem>               listAtkComponentTreeListItems = [];
-            if (vectorDutyListItems.Count == 0)
-                return;
-            
-            vectorDutyListItems.ForEach(pointAtkComponentTreeListItem => listAtkComponentTreeListItems.Add(*(pointAtkComponentTreeListItem.Value)));
-
             if (!this._allConditionsMetToJoin && AgentContentsFinder.Instance()->SelectedDuty.Id != _content!.ContentFinderCondition)
             {
-                Svc.Log.Debug($"Queue Helper - Opening ContentsFinder to {_content.Name} because we have the wrong selection of {listAtkComponentTreeListItems[(int)dutyList->SelectedItemIndex].Renderer->GetTextNodeById(5)->GetAsAtkTextNode()->NodeText.ToString().Replace("...", "")}");
+                Svc.Log.Debug($"Queue Helper - Opening ContentsFinder to {_content.Name} because the selected duty ID is {AgentContentsFinder.Instance()->SelectedDuty.Id}");
                 AgentContentsFinder.Instance()->OpenRegularDuty(_content.ContentFinderCondition);
                 EzThrottler.Throttle("QueueHelper", 500, true);
                 return;
             }
 
-            string? selectedDutyName = this._addonContentsFinder->AtkValues[18].GetValueAsString().Replace("\u0002\u001a\u0002\u0002\u0003", string.Empty).Replace("\u0002\u001a\u0002\u0001\u0003", string.Empty).Replace("\u0002\u001f\u0001\u0003", "\u2013");
+            if (this._addonContentsFinder->AtkValuesCount <= 18)
+                return;
+
+            string? selectedDutyName = this._addonContentsFinder->AtkValues[18].GetValueAsString()?.Replace("\u0002\u001a\u0002\u0002\u0003", string.Empty).Replace("\u0002\u001a\u0002\u0001\u0003", string.Empty).Replace("\u0002\u001f\u0001\u0003", "\u2013");
             if (selectedDutyName != _content!.Name && !string.IsNullOrEmpty(selectedDutyName))
             {
                 Svc.Log.Debug($"Queue Helper - We have {selectedDutyName} selected, not {_content.Name}, Clearing.");
@@ -294,7 +290,10 @@ namespace AutoDuty.Helpers
         protected override void HelperUpdate(IFramework framework)
         {
             if (InDungeon || _dutyMode != DutyMode.None && (_content == null || Svc.ClientState.TerritoryType == _content?.TerritoryType)) 
+            {
                 this.Stop();
+                return;
+            }
 
             if (!EzThrottler.Throttle("QueueHelper", 250)|| !PlayerHelper.IsReadyFull || ContentsFinderConfirm() || Conditions.Instance()->InDutyQueue) return;
 

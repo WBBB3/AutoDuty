@@ -107,7 +107,7 @@ public class Overlay : Window
                                     if (Plugin.Stage == 0)
                                     {
                                         if (!Plugin.States.HasFlag(PluginState.Navigating) && !Plugin.States.HasFlag(PluginState.Looping))
-                                            if (ImGui.Button("Start"))
+                                            if (ImGui.Button(Loc.Get("Runtime.UI.Start") + "###Start"))
                                             {
                                                 Plugin.LoadPath();
                                                 Plugin.Run(Svc.ClientState.TerritoryType);
@@ -148,7 +148,7 @@ public class Overlay : Window
                                         ConfigurationProfileV2.Save();
                                     }
 
-                                    hideText = ImGui.IsItemHovered() ? "Hide" : string.Empty;
+                                    hideText = ImGui.IsItemHovered() ? Loc.Get("Runtime.UI.Hide") : string.Empty;
 
                                     ImGui.SameLine(0, 5);
 
@@ -176,7 +176,7 @@ public class Overlay : Window
                                         ConfigurationProfileV2.Save();
                                     }
 
-                                    hideTextAction = ImGui.IsItemHovered() ? "Hide" : "";
+                                    hideTextAction = ImGui.IsItemHovered() ? Loc.Get("Runtime.UI.Hide") : "";
 
                                     ImGui.SameLine(0, 5);
                                     ImGui.TextColored(new Vector4(0, 255f, 0, 1), Plugin.action.Length > 40 ? Plugin.action[..37] + "..." : Plugin.action);

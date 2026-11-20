@@ -57,7 +57,7 @@ namespace AutoDuty.Managers
             }
 
             _taskManager.Enqueue(() => Svc.Log.Info($"Queueing Crucible: {content.Name} (board {board})"), "RegisterCrucible");
-            _taskManager.Enqueue(() => Plugin.action = $"Queueing Crucible: {content.Name}",              "RegisterCrucible");
+            _taskManager.Enqueue(() => Plugin.action = Loc.Get("Runtime.Status.QueueCrucible", content.Name),              "RegisterCrucible");
 
             if (!PlayerHelper.IsValid)
             {

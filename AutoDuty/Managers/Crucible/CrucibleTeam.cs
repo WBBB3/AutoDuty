@@ -567,7 +567,7 @@ internal sealed unsafe class CrucibleTeamSetup
         this.clearTries       = 0;
         CrucibleTeam.Scanning = false;
         this.Error            = null;
-        this.Status           = "Setting up the team";
+        this.Status           = Loc.Get("Runtime.Actions.TeamSetup");
     }
 
     public bool Update()
@@ -605,7 +605,7 @@ internal sealed unsafe class CrucibleTeamSetup
         {
             uint number = row.Number;
             if (number == 0)
-                return this.Fail($"Can't tell which familiar \"{row.Name}\" is. Open its details in the bestiary once so AutoDuty learns the name.");
+                return this.Fail(Loc.Get("Runtime.Status.UnknownFamiliar", row.Name));
             team.Add(number);
         }
 
@@ -750,7 +750,7 @@ internal sealed unsafe class CrucibleTeamSetup
         if (!this.ShowPageOf(notebook, next, now))
             return false;
 
-        this.Status = $"Reading familiar ranks ({this.scanTotal - this.scanQueue.Count + 1}/{this.scanTotal})";
+        this.Status = Loc.Get("Runtime.Status.ReadRanks", this.scanTotal - this.scanQueue.Count + 1, this.scanTotal);
         Svc.Log.Debug(this.Status);
         if (!Screens.Notebook.PickEntry(notebook, SlotOf(notebook, next)))
         {
@@ -792,7 +792,7 @@ internal sealed unsafe class CrucibleTeamSetup
     {
         this.scanClearing = true;
         this.countBefore  = teamCount;
-        this.Status       = "Clearing the board to read more ranks";
+        this.Status       = Loc.Get("Runtime.Actions.ClearBoard");
         Screens.PetParty.OpenRowMenu(party, 0);
         this.SetStep(Step.AwaitRemoveAllMenu, now);
     }
@@ -894,17 +894,17 @@ internal sealed unsafe class CrucibleTeamSetup
         this.triedRemoveAll = false;
         this.rebuilding     = true;
         this.signature      = "";
-        this.Status         = "Setting up the team";
+        this.Status         = Loc.Get("Runtime.Actions.TeamSetup");
         this.SetStep(Step.Plan, now);
     }
 
     private bool Plan(AtkUnitBase* party, List<uint> team, DateTime now)
     {
         if (this.goal.Count == 0)
-            return this.Fail("No familiars to take: pick at least one for a Custom team.");
+            return this.Fail(Loc.Get("Runtime.UI.NoFamiliars"));
 
         if (++this.actions > MaxActions)
-            return this.Fail("Team setup kept going without settling; stopped.");
+            return this.Fail(Loc.Get("Runtime.UI.TeamUnsettled"));
 
         if (this.rebuilding && team.Count > 0)
         {
@@ -912,14 +912,14 @@ internal sealed unsafe class CrucibleTeamSetup
             {
                 this.triedRemoveAll = true;
                 this.countBefore    = team.Count;
-                this.Status         = "Removing every familiar";
+                this.Status         = Loc.Get("Runtime.Actions.RemoveAll");
                 Screens.PetParty.OpenRowMenu(party, 0);
                 this.SetStep(Step.AwaitRemoveAllMenu, now);
                 return false;
             }
 
             this.countBefore = team.Count;
-            this.Status      = $"Removing {CrucibleTeam.NameOf(team[0])}";
+            this.Status      = Loc.Get("Runtime.Status.RemoveFamiliar", CrucibleTeam.NameOf(team[0]));
             Screens.PetParty.OpenRowMenu(party, 0);
             this.SetStep(Step.AwaitMenu, now);
             return false;
@@ -931,7 +931,7 @@ internal sealed unsafe class CrucibleTeamSetup
         if (extra >= 0)
         {
             this.countBefore = team.Count;
-            this.Status      = $"Removing {CrucibleTeam.NameOf(team[extra])}";
+            this.Status      = Loc.Get("Runtime.Status.RemoveFamiliar", CrucibleTeam.NameOf(team[extra]));
             Screens.PetParty.OpenRowMenu(party, extra);
             this.SetStep(Step.AwaitMenu, now);
             return false;
@@ -940,7 +940,7 @@ internal sealed unsafe class CrucibleTeamSetup
         List<uint> missing = this.goal.Where(x => !team.Contains(x)).ToList();
         if (missing.Count == 0)
         {
-            this.Status = "Team ready";
+            this.Status = Loc.Get("Runtime.Actions.TeamReady");
             Svc.Log.Info($"[Crucible] Team ready: {Names(team)}");
             return true;
         }
@@ -988,9 +988,9 @@ internal sealed unsafe class CrucibleTeamSetup
             return false;
         }
 
-        this.Status = $"Adding {CrucibleTeam.NameOf(next)} ({this.batchTotal - this.batch.Count + 1}/{this.batchTotal})";
+        this.Status = Loc.Get("Runtime.Status.AddFamiliar", CrucibleTeam.NameOf(next), this.batchTotal - this.batch.Count + 1, this.batchTotal);
         if (!Screens.Notebook.PickEntry(bestiary, SlotOf(bestiary, next)))
-            return this.Fail($"Couldn't pick No. {next} in the bestiary.");
+            return this.Fail(Loc.Get("Runtime.Status.PickFailed", next));
 
         this.batch.RemoveAt(0);
         this.stepSince = now;

@@ -37,8 +37,7 @@
     "Duty": {
       "Header": "副本設定",
       "AutoLeaveDuty": "最後一次循環結束後自動離開副本",
-      "AutoLeaveDutyHelp": "路徑完成後自動退出副本。",
-      "BlockLeavingDuty": "路徑完成前阻止離開副本",
+      "AutoLeaveDutyHelp": "僅在副本完成後自動退出。",
       "AutoManageRotation": "自動管理戰鬥循環插件",
       "AutoManageRotationHelp": "AutoDuty 將在每次副本開始時啟用戰鬥循環插件\n*AutoDuty 會依列表順序嘗試加載可用的插件",
       "Wrath": {
