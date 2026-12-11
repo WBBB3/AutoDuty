@@ -7,6 +7,7 @@ using AutoDuty.Helpers;
 using AutoDuty.Logging;
 using AutoDuty.Managers;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Windowing;
 
 namespace AutoDuty.Windows;
 
@@ -14,55 +15,24 @@ using static Data.Classes;
 
 internal static partial class MainTab
 {
-    private static string LevelingAddFilter = string.Empty;
+    private static AddLevelingDutyWindow? addDutyWindow;
 
-    /// <summary>练级列表上方的 + 按钮弹出的「选择副本」窗口。</summary>
-    private static void DrawAddLevelingDutyPopup()
+    /// <summary>「选择副本」独立窗口（惰性创建并注册到 WindowSystem）。</summary>
+    internal static AddLevelingDutyWindow AddDutyWindow
     {
-        if (!ImGui.BeginPopup("##AddLevelingDutyPopup"))
-            return;
-
-        ImGui.SetNextItemWidth(320);
-        ImGui.InputTextWithHint("##AddLevelingDutySearch", Loc.Get("MainTab.LevelingAddDutySearch"), ref LevelingAddFilter, 128);
-
-        HashSet<uint> current = [.. LevelingHelper.levelingList, .. LevelingListData.IfNoCutsceneSkip, .. LevelingListData.Experimental];
-
-        IEnumerable<Content> candidates = ContentHelper.DictionaryContent.Values
-                                                         .Where(x => x.ClassJobLevelRequired >= 15)
-                                                         .Where(x => !current.Contains(x.TerritoryType))
-                                                         .OrderBy(x => x.ClassJobLevelRequired)
-                                                         .ThenBy(x => x.ItemLevelRequired)
-                                                         .ThenBy(x => x.ExVersion);
-
-        if (!string.IsNullOrWhiteSpace(LevelingAddFilter))
-            candidates = candidates.Where(x => (x.Name?.Contains(LevelingAddFilter, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                                               (x.EnglishName?.Contains(LevelingAddFilter, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                                               x.TerritoryType.ToString().Contains(LevelingAddFilter, StringComparison.Ordinal));
-
-        int shown = 0;
-
-        ImGui.BeginChild("##AddLevelingDutyCandidates", new Vector2(340, 380), true);
-
-        foreach (Content content in candidates)
+        get
         {
-            shown++;
-
-            if (ImGui.Selectable($"L{content.ClassJobLevelRequired} (i{content.ItemLevelRequired}) ({content.TerritoryType}) {content.Name}###add{content.TerritoryType}"))
+            if (addDutyWindow == null)
             {
-                AddLevelingDuty(content.TerritoryType);
-                ImGui.CloseCurrentPopup();
-                break;
+                addDutyWindow = new AddLevelingDutyWindow();
+                Plugin.windowSystem.AddWindow(addDutyWindow);
             }
+
+            return addDutyWindow;
         }
-
-        if (shown == 0)
-            ImGui.TextDisabled(Loc.Get("MainTab.LevelingAddDutyEmpty"));
-
-        ImGui.EndChild();
-        ImGui.EndPopup();
     }
 
-    private static void AddLevelingDuty(uint territoryType)
+    internal static void AddLevelingDuty(uint territoryType)
     {
         List<uint> main   = [.. LevelingHelper.levelingList];
         List<uint> noSkip = [.. LevelingListData.IfNoCutsceneSkip];
@@ -75,7 +45,7 @@ internal static partial class MainTab
         SaveLevelingLists(main, noSkip, exp);
     }
 
-    private static void RemoveLevelingDuty(uint territoryType)
+    internal static void RemoveLevelingDuty(uint territoryType)
     {
         List<uint> main   = [.. LevelingHelper.levelingList];
         List<uint> noSkip = [.. LevelingListData.IfNoCutsceneSkip];
@@ -97,6 +67,55 @@ internal static partial class MainTab
         else
         {
             ADLogging.ChatError(Loc.Get("MainTab.LevelingSaveFailed", error ?? string.Empty));
+        }
+    }
+
+    internal sealed class AddLevelingDutyWindow : Window
+    {
+        private string filter = string.Empty;
+
+        public AddLevelingDutyWindow() : base(Loc.Get("MainTab.LevelingAddDuty") + "###AddLevelingDutyWindow", ImGuiWindowFlags.NoCollapse)
+        {
+            this.Size           = new Vector2(460, 560);
+            this.SizeCondition  = ImGuiCond.FirstUseEver;
+            this.RespectCloseHotkey = false;
+        }
+
+        public override void Draw()
+        {
+            ImGui.SetNextItemWidth(-1);
+            ImGui.InputTextWithHint("##AddLevelingDutySearch", Loc.Get("MainTab.LevelingAddDutySearch"), ref this.filter, 128);
+
+            HashSet<uint> current = [.. LevelingHelper.levelingList, .. LevelingListData.IfNoCutsceneSkip, .. LevelingListData.Experimental];
+
+            IEnumerable<Content> candidates = ContentHelper.DictionaryContent.Values
+                                                             .Where(x => x.ClassJobLevelRequired >= 15)
+                                                             .Where(x => !current.Contains(x.TerritoryType))
+                                                             .OrderBy(x => x.ClassJobLevelRequired)
+                                                             .ThenBy(x => x.ItemLevelRequired)
+                                                             .ThenBy(x => x.ExVersion);
+
+            if (!string.IsNullOrWhiteSpace(this.filter))
+                candidates = candidates.Where(x => (x.Name?.Contains(this.filter, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                                                   (x.EnglishName?.Contains(this.filter, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                                                   x.TerritoryType.ToString().Contains(this.filter, StringComparison.Ordinal));
+
+            ImGui.BeginChild("##AddLevelingDutyCandidates", new Vector2(0, -1), true);
+
+            int shown = 0;
+
+            foreach (Content content in candidates)
+            {
+                shown++;
+
+                if (ImGui.Selectable($"L{content.ClassJobLevelRequired} (i{content.ItemLevelRequired}) ({content.TerritoryType}) {content.Name}###add{content.TerritoryType}"))
+                    AddLevelingDuty(content.TerritoryType);
+            }
+
+            if (shown == 0)
+                ImGui.TextDisabled(Loc.Get("MainTab.LevelingAddDutyEmpty"));
+
+            ImGui.EndChild();
         }
     }
 }

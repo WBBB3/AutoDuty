@@ -555,12 +555,14 @@ internal static partial class MainTab
                                     {
                                         ImGuiEx.TextWrapped(new Vector4(0, 1, 0, 1), Loc.Get("MainTab.LevelingModeStatus", Player.Level.ToString(), ilvl.ToString()));
 
-                                        // 练级清单编辑：+ 选择副本加入，行首 - 移除；都写回 ConfigDirectory/leveling.json
+                                        // 练级清单编辑：+ 打开「选择副本」窗口，行首 - 移除；都写回 ConfigDirectory/leveling.json
                                         if (ImGui.SmallButton("+##AddLevelingDuty"))
-                                            ImGui.OpenPopup("##AddLevelingDutyPopup");
+                                        {
+                                            AddDutyWindow.IsOpen = true;
+                                            AddDutyWindow.BringToFront();
+                                        }
                                         if (ImGui.IsItemHovered())
                                             ImGui.SetTooltip(Loc.Get("MainTab.LevelingAddDuty"));
-                                        DrawAddLevelingDutyPopup();
 
                                         foreach ((Content Value, int Index) item in LevelingHelper.LevelingDuties.Select((value, index) => (Value: value, Index: index)))
                                         {
