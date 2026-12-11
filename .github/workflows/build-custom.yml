@@ -28,14 +28,20 @@ jobs:
           wget -q https://goatcorp.github.io/dalamud-distrib/latest.zip -O ${{ env.DALAMUD_HOME }}.zip
           unzip -q ${{ env.DALAMUD_HOME }}.zip -d ${{ env.DALAMUD_HOME }}
 
+      - name: Resolve version
+        id: ver
+        run: |
+          RAW="${GITHUB_REF_NAME:-0.0.0.999}"
+          echo "version=${RAW#v}" >> $GITHUB_OUTPUT
+
       - name: Restore
         run: dotnet restore AutoDuty/AutoDuty.csproj
 
       - name: Build
-        run: dotnet build --configuration Release AutoDuty/AutoDuty.csproj
+        run: dotnet build --configuration Release AutoDuty/AutoDuty.csproj -p:Version=${{ steps.ver.outputs.version }} -p:AssemblyVersion=${{ steps.ver.outputs.version }} -p:FileVersion=${{ steps.ver.outputs.version }}
 
-      - name: List output
-        run: ls -la AutoDuty/bin/Release/AutoDuty/ || true
+      - name: Show manifest
+        run: cat AutoDuty/bin/Release/AutoDuty/AutoDuty.json
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -48,3 +54,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: AutoDuty/bin/Release/AutoDuty/latest.zip
+          name: AutoDuty ${{ steps.ver.outputs.version }}
+          body: |
+            自建构建（W3B 定制）：自动练级清单已移除 L38 樵鸣洞 / L44 泽梅尔要塞 / L47 黄金谷 / L50 究极神兵 / L79 火山。
