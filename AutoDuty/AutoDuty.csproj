@@ -45,6 +45,7 @@
    <ItemGroup>
      <EmbeddedResource Include="Resources\AutoDuty.json" />
      <EmbeddedResource Include="Resources\AutoDuty_Passive.json" />
+     <EmbeddedResource Include="Data\leveling.json" />
    </ItemGroup>
 
   <ItemGroup>

@@ -1,4 +1,4 @@
-﻿using ECommons;
+using ECommons;
 using ECommons.DalamudServices;
 using ECommons.GameFunctions;
 using AutoDuty.Logging;
@@ -14,43 +14,14 @@ namespace AutoDuty.Helpers
 
     internal static class LevelingHelper
     {
-        // 本地定制：自动练级清单已移除 L38 樵鸣洞 / L44 泽梅尔要塞 / L47 黄金谷 / L50 究极神兵 / L79 火山
         private static Content[] levelingDuties = [];
 
         public static void ResetLevelingDuties() =>
             levelingDuties = [];
 
-        public static readonly uint[] levelingList =
-        [
-            1036u, // 15 Sastasha
-            1037u, // 16 TamTara Deepcroft
-            1039u, // 24 The Thousand Maws of Toto-Rak
-            1041u, // 32 Brayflox's Longstop
-            1042u, // 41 Stone Vigil
-
-            1367u, // 63 Shisui of the Violet Tides
-            1144u, // 67 Doma Castle
-            1145u, // 69 Castrum Abania
-            837u,  // 71 Holminster
-            821u,  // 73 Dohn Mheg
-            823u,  // 75 Qitana
-            836u,  // 77 Malikah's Well
-            952u,  // 81 Tower of Zot
-            969u,  // 83 Tower of Babil
-            970u,  // 85 Vanaspati,
-            974u,  // 87 Ktisis Hyperboreia
-            978u,  // 89 Aitiascope
-            1167u, // 91 Ihuykatumu
-            1193u, // 93 Worqor Zormor
-            1194u, // 95 The Skydeep Cenote
-            1198u, // 97 Vanguard
-            1208u, // 99 Origenics
-        ];
-
-        public static readonly uint[] levelingListExperimental =
-        [
-            
-        ];
+        // 清单本体已外置：内嵌默认 Data/leveling.json + 配置目录 leveling.json 用户覆盖（见 LevelingListData）
+        public static IReadOnlyList<uint> levelingList             => LevelingListData.Main;
+        public static IReadOnlyList<uint> levelingListExperimental => LevelingListData.Experimental;
 
         internal static Content[] LevelingDuties
         {
@@ -60,22 +31,9 @@ namespace AutoDuty.Helpers
                 {
                     IEnumerable<uint> ids = levelingList;
 
-                    if (IPCSubscriber_Common.IsReady("SkipCutscene") || Skippy_IPCSubscriber.MSQSkipEnabled())
-                    {
-                        // 本地定制：这里原本会追加 1048 Porta Decumana（L50 究极神兵破坏作战），已移除
-                    } else
-                    {
-                        ids = ids.Concat([
-                            1043u, // 50 Castrum Meridianum
-                            1366u, // 51 Dusk Vigil
-                            1064u, // 53 Sohm Al
-                            1065u, // 55 The Aery
-                            1066u, // 57 The Vault
-                            1109u, // 59 The Great Gubal Library])
-                            1142u, // 61 Sirensong Sea
-                        ]);
-                    }
-
+                    // 装了 SkipCutscene / Skippy 时跳过 L50~61 那批补充副本（原版行为）
+                    if (!(IPCSubscriber_Common.IsReady("SkipCutscene") || Skippy_IPCSubscriber.MSQSkipEnabled()))
+                        ids = ids.Concat(LevelingListData.IfNoCutsceneSkip);
 
                     if (Configuration.DutyConfig.LevelingListExperimentalEntries)
                         ids = ids.Concat(levelingListExperimental);

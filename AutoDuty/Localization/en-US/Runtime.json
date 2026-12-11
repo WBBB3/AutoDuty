@@ -200,7 +200,10 @@
       "RunItemLevel": "Your iLvl({0}) is less than {1}",
       "RunTrust": "Your trust party is not of correct levels",
       "LevelingUsage": "Leveling Mode not set, correct usage: /autoduty cfg leveling LevelingModeEnum",
-      "InvalidLeveling": "Argument must be a LevelingMode Type, you inputted {0}. Valid values are {1}"
+      "InvalidLeveling": "Argument must be a LevelingMode Type, you inputted {0}. Valid values are {1}",
+      "LevelingFile": "Leveling list file: {0}",
+      "LevelingReloaded": "Leveling list reloaded: main {0} / no-cutscene-skip {1} / experimental {2}",
+      "LevelingListed": "Current list written to the Log tab ({0} main entries)"
     },
     "UI": {
       "Start": "Start",

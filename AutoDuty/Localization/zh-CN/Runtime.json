@@ -200,7 +200,10 @@
       "RunItemLevel": "物品等级（{0}）低于 {1}",
       "RunTrust": "亲信战友队伍等级不符合要求",
       "LevelingUsage": "尚未指定练级模式。用法：/autoduty cfg leveling LevelingModeEnum",
-      "InvalidLeveling": "参数必须为 LevelingMode 枚举值，当前输入：{0}。可用值：{1}"
+      "InvalidLeveling": "参数必须为 LevelingMode 枚举值，当前输入：{0}。可用值：{1}",
+      "LevelingFile": "练级清单文件：{0}",
+      "LevelingReloaded": "练级清单已重载：主列表 {0} 条 / 无跳动画补充 {1} 条 / 测试 {2} 条",
+      "LevelingListed": "当前清单已输出到日志页（主列表 {0} 条）"
     },
     "UI": {
       "Start": "开始",

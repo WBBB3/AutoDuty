@@ -35,6 +35,31 @@ public sealed partial class AutoDuty
             this.commandInfo.HelpMessage = this.GetCommandHelp();
     }
 
+    /// <summary>把当前生效的练级清单写到日志页，方便对照 leveling.json 排查。</summary>
+    private void PrintLevelingList()
+    {
+        ADLogging.ChatInfo(Loc.Get("Runtime.Commands.LevelingFile", LevelingListData.UserFilePath));
+
+        static void Dump(string section, IEnumerable<uint> ids)
+        {
+            ADLogging.Info($"Leveling list [{section}]");
+
+            foreach (uint id in ids)
+            {
+                Content? content = ContentHelper.DictionaryContent.GetValueOrDefault(id);
+                ADLogging.Info(content == null
+                                   ? $"  {id} -> (not in Content sheet)"
+                                   : $"  {id} -> {content.Name} (Lv{content.ClassJobLevelRequired})");
+            }
+        }
+
+        Dump("main",             LevelingHelper.levelingList);
+        Dump("ifNoCutsceneSkip", LevelingListData.IfNoCutsceneSkip);
+        Dump("experimental",     LevelingHelper.levelingListExperimental);
+
+        ADLogging.ChatInfo(Loc.Get("Runtime.Commands.LevelingListed", LevelingHelper.levelingList.Count));
+    }
+
     private unsafe void OnCommand(string command, string args)
     {
         Match        match   = RegexHelper.ArgumentParserRegex().Match(args.ToLower());
@@ -173,6 +198,28 @@ public sealed partial class AutoDuty
                                                               null,
                                                               Configuration.Meta.DutyModeEnum);
                                        }),
+            (["level"], "leveling list: open / reload / list", argsArray =>
+                                                              {
+                                                                  string sub = argsArray.Length > 1 ? argsArray[1] : "list";
+
+                                                                  switch (sub)
+                                                                  {
+                                                                      case "open":
+                                                                          ECommons.GenericHelpers.ShellStart(LevelingListData.EnsureUserFile());
+                                                                          ADLogging.ChatInfo(Loc.Get("Runtime.Commands.LevelingFile", LevelingListData.UserFilePath));
+                                                                          break;
+                                                                      case "reload":
+                                                                      {
+                                                                          (int Main, int IfNoCutsceneSkip, int Experimental) counts = LevelingListData.Reload();
+                                                                          LevelingHelper.ResetLevelingDuties();
+                                                                          ADLogging.ChatInfo(Loc.Get("Runtime.Commands.LevelingReloaded", counts.Main, counts.IfNoCutsceneSkip, counts.Experimental));
+                                                                          break;
+                                                                      }
+                                                                      default:
+                                                                          this.PrintLevelingList();
+                                                                          break;
+                                                                  }
+                                                              }),
             (["overlay"], "opens overlay", argsArray =>
                                            {
                                                if (argsArray.Length == 1)
