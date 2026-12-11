@@ -136,7 +136,14 @@ internal static class LevelingListData
             if (!string.IsNullOrEmpty(dir))
                 Directory.CreateDirectory(dir);
 
-            File.WriteAllText(path, FileHeader + root.ToString(Formatting.Indented), new UTF8Encoding(false));
+            // FileHeader 结尾没有换行（raw string 不保留闭合行前的换行），必须补一个，
+            // 否则最后一行 // 注释会把紧跟的 "{" 一起吞掉，文件变成「注释 + 字符串开头」，解析直接失败。
+            string text = FileHeader + Environment.NewLine + root.ToString(Formatting.Indented);
+
+            // 写盘前自检：自己生成的文本必须能被解析，避免写坏用户文件后还得靠人工发现
+            JObject.Parse(text);
+
+            File.WriteAllText(path, text, new UTF8Encoding(false));
             Reload();
             return true;
         }
