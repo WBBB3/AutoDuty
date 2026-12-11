@@ -1,4 +1,3 @@
-using AutoDuty.Logging;
 global using AutoDuty.Managers;
 global using ECommons.GameHelpers;
 global using static AutoDuty.AutoDuty;
@@ -6,6 +5,7 @@ global using static AutoDuty.Data.Classes;
 global using static AutoDuty.Data.Enums;
 global using static AutoDuty.Data.Extensions;
 using AutoDuty.External;
+using AutoDuty.Logging;
 using AutoDuty.Helpers;
 using AutoDuty.IPC;
 using AutoDuty.Updater;
