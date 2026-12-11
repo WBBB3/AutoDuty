@@ -4,8 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using AutoDuty.Helpers;
 using AutoDuty.Logging;
 using ECommons.DalamudServices;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace AutoDuty.Data;
@@ -111,6 +113,92 @@ internal static class LevelingListData
 
         return path;
     }
+
+    /// <summary>
+    /// 把当前三个分区写回用户文件（游戏内 +/- 按钮走这里）。写入成功后自动重新加载。
+    /// </summary>
+    internal static bool Save(IReadOnlyList<uint> mainIds, IReadOnlyList<uint> ifNoCutsceneSkipIds, IReadOnlyList<uint> experimentalIds, out string? error)
+    {
+        error = null;
+
+        try
+        {
+            JObject root = new()
+            {
+                ["version"]          = 1,
+                ["main"]             = ToTokenArray(mainIds),
+                ["ifNoCutsceneSkip"] = ToTokenArray(ifNoCutsceneSkipIds),
+                ["experimental"]     = ToTokenArray(experimentalIds),
+            };
+
+            string path = UserFilePath;
+            string? dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+
+            File.WriteAllText(path, FileHeader + root.ToString(Formatting.Indented), new UTF8Encoding(false));
+            Reload();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            ADLogging.Warning($"Leveling list: save failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    private static JArray ToTokenArray(IReadOnlyList<uint> ids)
+    {
+        JArray array = [];
+
+        foreach (uint id in ids)
+        {
+            JObject entry = new() { ["id"] = id };
+
+            string? note = NoteFor(id);
+            if (!string.IsNullOrEmpty(note))
+                entry["note"] = note;
+
+            array.Add(entry);
+        }
+
+        return array;
+    }
+
+    private static string? NoteFor(uint id)
+    {
+        try
+        {
+            if (ContentHelper.DictionaryContent.GetValueOrDefault(id) is { } content)
+                return $"L{content.ClassJobLevelRequired} {content.Name}";
+        }
+        catch
+        {
+            // 游戏数据还没就绪时忽略，只写 id
+        }
+
+        return null;
+    }
+
+    private const string FileHeader = """
+// ============================================================================
+// AutoDuty 自动练级清单（游戏内练级列表前面的 + / - 按钮改的就是这个文件）
+//
+// 改完不需要重启：游戏里执行 /ad level reload 即可生效。
+// 删掉这个文件 = 回到插件内置的默认清单。
+//
+// 条目写法（三种都认，可以混用）：
+//   { "id": 1036, "note": "L15 天然要害沙斯塔夏溶洞" }
+//   1036
+//   "1036"
+//
+// 三个分区：
+//   main                → 常规练级清单（按等级排序后取「当前能进的最后一条」）
+//   ifNoCutsceneSkip    → 只有在没装 SkipCutscene / Skippy 时才会追加的补充副本
+//   experimental        → 只有勾选「包含测试中或尚不稳定的副本」时才会追加
+// ============================================================================
+""";
 
     private static void Load()
     {
