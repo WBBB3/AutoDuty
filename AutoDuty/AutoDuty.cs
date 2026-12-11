@@ -305,10 +305,6 @@ public sealed partial class AutoDuty : IDalamudPlugin
 
     public AutoDuty()
     {
-#if ONLINE_INSTALL_ONLY
-        if (PluginInterface.IsDev)
-            throw new InvalidOperationException("本插件仅支持在线安装，请从插件库安装。");
-#endif
         try
         {
             Plugin = this;
