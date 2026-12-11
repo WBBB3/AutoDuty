@@ -1,0 +1,50 @@
+name: Build (custom)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DALAMUD_HOME: /tmp/dalamud
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download Dalamud
+        run: |
+          mkdir -p ${{ env.DALAMUD_HOME }}
+          wget -q https://goatcorp.github.io/dalamud-distrib/latest.zip -O ${{ env.DALAMUD_HOME }}.zip
+          unzip -q ${{ env.DALAMUD_HOME }}.zip -d ${{ env.DALAMUD_HOME }}
+
+      - name: Restore
+        run: dotnet restore AutoDuty/AutoDuty.csproj
+
+      - name: Build
+        run: dotnet build --configuration Release AutoDuty/AutoDuty.csproj
+
+      - name: List output
+        run: ls -la AutoDuty/bin/Release/AutoDuty/ || true
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoDuty-build
+          path: AutoDuty/bin/Release/AutoDuty/latest.zip
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: AutoDuty/bin/Release/AutoDuty/latest.zip
