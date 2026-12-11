@@ -5,8 +5,8 @@
     "InternalName": "AutoDuty",
     "Punchline": "自动跑本，练级清单已按需裁剪",
     "Description": "自动运行副本的插件，支持亲信战友 / 剧情辅助器 / 冒险者小队 / 多变迷宫 / 普通迷宫。\n本仓库为个人定制构建：自动练级清单中已移除 L38 樵鸣洞、L44 泽梅尔要塞、L47 黄金谷、L50 究极神兵破坏作战、L79 火山。\n需要 BossMod、vnavmesh 和一个循环插件（WrathCombo / RotationSolverReborn / BossMod AutoRotation）。",
-    "Version": "0.0.0.396",
-    "AssemblyVersion": "0.0.0.396",
+    "Version": "1.0.0",
+    "AssemblyVersion": "1.0.0",
     "RepoUrl": "https://github.com/WBBB3/AutoDuty",
     "ApplicableVersion": "any",
     "MinimumDalamudVersion": "15.0.0.0",
@@ -20,11 +20,11 @@
     ],
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/WBBB3/AutoDuty/releases/download/v0.0.0.396/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/WBBB3/AutoDuty/releases/download/v0.0.0.396/latest.zip",
-    "DownloadLinkTesting": "https://github.com/WBBB3/AutoDuty/releases/download/v0.0.0.396/latest.zip",
+    "DownloadLinkInstall": "https://github.com/WBBB3/AutoDuty/releases/download/v1.0.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/WBBB3/AutoDuty/releases/download/v1.0.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/WBBB3/AutoDuty/releases/download/v1.0.0/latest.zip",
     "LastUpdate": 1797053000,
     "DownloadCount": 0,
-    "Changelog": "自建构建：练级清单移除 L38 / L44 / L47 / L50 / L79"
+    "Changelog": "v1.0.0 自建版本线起点：练级清单移除 L38 樵鸣洞 / L44 泽梅尔要塞 / L47 黄金谷 / L50 究极神兵 / L79 火山"
   }
 ]
