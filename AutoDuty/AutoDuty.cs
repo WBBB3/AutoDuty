@@ -1009,7 +1009,7 @@ public sealed partial class AutoDuty : IDalamudPlugin
         Svc.Framework.Update             -= this.Framework_Update;
         Svc.Framework.Update             -= SchedulerHelper.ScheduleInvoker;
         InstanceContentCrucible.Dispose();
-        FileHelper.FileSystemWatcher?.Dispose();
+        FileHelper.FILESYSTEM_WATCHER?.Dispose();
         FileHelper.fileWatcher?.Dispose();
         this.windowSystem?.RemoveAllWindows();
         ECommonsMain.Dispose();
