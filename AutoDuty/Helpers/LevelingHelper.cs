@@ -14,6 +14,7 @@ namespace AutoDuty.Helpers
 
     internal static class LevelingHelper
     {
+        // 本地定制：自动练级清单已移除 L38 樵鸣洞 / L44 泽梅尔要塞 / L47 黄金谷 / L50 究极神兵 / L79 火山
         private static Content[] levelingDuties = [];
 
         public static void ResetLevelingDuties() =>
@@ -25,10 +26,7 @@ namespace AutoDuty.Helpers
             1037u, // 16 TamTara Deepcroft
             1039u, // 24 The Thousand Maws of Toto-Rak
             1041u, // 32 Brayflox's Longstop
-            1303u, // 38 Cutter's Cry
             1042u, // 41 Stone Vigil
-            1330u, // 44 Dzemael Darkhold
-            1331u, // 47 Aurum Vale
 
             1367u, // 63 Shisui of the Violet Tides
             1144u, // 67 Doma Castle
@@ -37,7 +35,6 @@ namespace AutoDuty.Helpers
             821u,  // 73 Dohn Mheg
             823u,  // 75 Qitana
             836u,  // 77 Malikah's Well
-            822u,  // 79 Mt. Gulg
             952u,  // 81 Tower of Zot
             969u,  // 83 Tower of Babil
             970u,  // 85 Vanaspati,
@@ -65,9 +62,7 @@ namespace AutoDuty.Helpers
 
                     if (IPCSubscriber_Common.IsReady("SkipCutscene") || Skippy_IPCSubscriber.MSQSkipEnabled())
                     {
-                        ids = ids.Concat([
-                            1048u, // 50 Porta Decumana
-                        ]);
+                        // 本地定制：这里原本会追加 1048 Porta Decumana（L50 究极神兵破坏作战），已移除
                     } else
                     {
                         ids = ids.Concat([
