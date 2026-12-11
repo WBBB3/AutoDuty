@@ -280,6 +280,7 @@ public class ConfigurationProfileV2
         }
 
         public bool           AutoExitDuty                  { get; set; } = true;
+        public bool           OnlyExitWhenDutyDone          { get; set; } = false;
         public bool           AutoManageRotationPluginState { get; set; } = true;
         public RotationPlugin RotationPlugin                { get; set; } = RotationPlugin.All;
 
@@ -650,7 +651,7 @@ public class ConfigurationProfileV2
 
                         foreach (KeyValuePair<uint, KeyValuePair<string, int>> item in this.StopItemQtyItemDictionary)
                         {
-                            ImGui.Selectable(Loc.Get("Runtime.Status.Quantity", item.Value.Key, item.Value.Value) + "###{0} (Qty: {1})");
+                            ImGui.Selectable($"{Loc.Get("Runtime.Status.Quantity", item.Value.Key, item.Value.Value)}###{item.Value.Key}");
                             if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
                             {
                                 this.StopItemQtyItemDictionary.Remove(item);

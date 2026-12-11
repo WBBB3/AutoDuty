@@ -577,6 +577,7 @@ public class ConfigurationMain
         
         // Duty Config
         newConfig.DutyConfig.AutoExitDuty                  = oldConfig.AutoExitDuty;
+        newConfig.DutyConfig.OnlyExitWhenDutyDone          = oldConfig.OnlyExitWhenDutyDone;
         newConfig.DutyConfig.AutoManageRotationPluginState = oldConfig.AutoManageRotationPluginState;
         newConfig.DutyConfig.RotationPlugin                = oldConfig.rotationPlugin;
 

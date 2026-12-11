@@ -545,7 +545,7 @@ public sealed partial class AutoDuty
         if ((Configuration.DutyConfig.AutoExitDuty || this.currentLoop < Configuration.Meta.LoopTimes))
         {
             if (!this.Stage.EqualsAny(Stage.Stopped, Stage.Paused) &&
-                this.dutyState == DutyState.DutyComplete &&
+                (!Configuration.DutyConfig.OnlyExitWhenDutyDone || this.dutyState == DutyState.DutyComplete) &&
                 !this.States.HasFlag(PluginState.Navigating))
             {
                 if (ExitDutyHelper.State != ActionState.Running)

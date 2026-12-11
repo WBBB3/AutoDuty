@@ -39,6 +39,14 @@ public static partial class ConfigTab
                 ConfigurationProfileV2.Save();
             }
             ImGuiComponents.HelpMarker(Loc.Get("ConfigTab.Duty.AutoLeaveDutyHelp"));
+
+            bool onlyExitWhenDutyDone = Configuration.DutyConfig.OnlyExitWhenDutyDone;
+            if (ImGui.Checkbox(Loc.Get("ConfigTab.Duty.BlockLeavingDuty"), ref onlyExitWhenDutyDone))
+            {
+                Configuration.DutyConfig.OnlyExitWhenDutyDone = onlyExitWhenDutyDone;
+                ConfigurationProfileV2.Save();
+            }
+
             bool manageRotations = Configuration.DutyConfig.AutoManageRotationPluginState;
             if (ImGui.Checkbox(Loc.Get("ConfigTab.Duty.AutoManageRotation"), ref manageRotations))
             {
