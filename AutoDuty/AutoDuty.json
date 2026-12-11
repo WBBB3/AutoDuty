@@ -1,8 +1,8 @@
 {
   "Author": "Herculezz, erdelf",
   "Name": "AutoDuty",
-  "Punchline": "AutoDuty",
-  "Description": "A plugin to run dungeons for you with Trust, Duty Support, Squadrons, Variants, and Regular, Requires BossMod, vnavmesh and a Rotation Plugin (Wrath Combo, BossMod AutoRotation, or RotationSolverReborn)",
+  "Punchline": "自动跑本，练级清单已按需裁剪",
+  "Description": "自动运行副本的插件，支持亲信战友 / 剧情辅助器 / 冒险者小队 / 多变迷宫 / 普通迷宫。\n本构建的自动练级清单已移除 L38 樵鸣洞、L44 泽梅尔要塞、L47 黄金谷、L50 究极神兵破坏作战、L79 火山。\n需要 BossMod、vnavmesh 和一个循环插件（WrathCombo / RotationSolverReborn / BossMod AutoRotation）。",
   "InternalName": "AutoDuty",
   "DalamudApiLevel": "15",
   "MinimumDalamudVersion": "15.0.0.0",
