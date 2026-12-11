@@ -37,7 +37,7 @@
     "Duty": {
       "Header": "副本配置设置",
       "AutoLeaveDuty": "最后一次循环时自动离开副本",
-      "AutoLeaveDutyHelp": "仅在副本完成后自动退出。",
+      "AutoLeaveDutyHelp": "完成路径后将自动退出副本。",
       "BlockLeavingDuty": "阻止在副本完成前离开",
       "AutoManageRotation": "自动管理输出循环插件状态",
       "AutoManageRotationHelp": "AutoDuty 将在副本开始时启用循环插件。\n*AutoDuty 会按列表优先级尝试加载可用的插件。",

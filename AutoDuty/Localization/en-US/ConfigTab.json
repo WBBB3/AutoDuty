@@ -37,7 +37,7 @@
     "Duty": {
       "Header": "Duty Config Settings",
       "AutoLeaveDuty": "Auto Leave Duty in last loop",
-      "AutoLeaveDutyHelp": "Auto-exits only after the duty is complete.",
+      "AutoLeaveDutyHelp": "Will automatically exit the dungeon upon completion of the path.",
       "BlockLeavingDuty": "Block leaving duty until it's complete",
       "AutoManageRotation": "Auto Manage Rotation Plugin State",
       "AutoManageRotationHelp": "Autoduty will enable the Rotation Plugin at the start of each duty\n*AutoDuty will try to use them in list order",
