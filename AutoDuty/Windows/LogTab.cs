@@ -213,7 +213,7 @@ namespace AutoDuty.Windows
             ImGui.SameLine(0, 5);
             ImGui.TextColored(ImGuiColors.DalamudRed, "*");
             ImGui.TextWrapped(Loc.Get("LogTab.IssueForm.ReproStepsHelp"));
-            ImGui.InputTextMultiline("##ReproStepsInput", ref _reproStepsInput, 500, new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetContentRegionAvail().Y - (ImGui.CalcTextSize("Submit Issue").Y * 3)));
+            ImGui.InputTextMultiline("##ReproStepsInput", ref _reproStepsInput, 500, new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetContentRegionAvail().Y - (ImGui.CalcTextSize(Loc.Get("Runtime.UI.SubmitIssue") + "###Submit Issue").Y * 3)));
             ImGui.NewLine();
 
             using (ImRaii.Disabled(_titleInput.Equals("[Bug] ") || _whatHappenedInput.IsNullOrEmpty() || _reproStepsInput.IsNullOrEmpty()))

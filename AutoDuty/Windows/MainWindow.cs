@@ -42,7 +42,7 @@ public sealed class MainWindow : Window, IDisposable
                                };
 
         this.TitleBarButtons.Add(new TitleBarButton { Icon        = FontAwesomeIcon.Cog, IconOffset                         = new Vector2(1, 1), Click          = _ => OpenTab("Config") });
-        this.TitleBarButtons.Add(new TitleBarButton { ShowTooltip = () => ImGui.SetTooltip("Support erdelf on Ko-fi"), Icon = FontAwesomeIcon.Heart, IconOffset = new Vector2(1, 1), Click = _ => GenericHelpers.ShellStart("https://ko-fi.com/erdelf") });
+        this.TitleBarButtons.Add(new TitleBarButton { ShowTooltip = () => ImGui.SetTooltip(Loc.Get("Runtime.UI.SupportAuthor")), Icon = FontAwesomeIcon.Heart, IconOffset = new Vector2(1, 1), Click = _ => GenericHelpers.ShellStart("https://ko-fi.com/erdelf") });
     }
 
     internal static void SetCurrentTabName(string tabName)
@@ -72,8 +72,8 @@ public sealed class MainWindow : Window, IDisposable
         using ImRaii.DisabledDisposable _ = ImRaii.Disabled(MultiboxUtility.Config.MultiBox && !MultiboxUtility.Config.Host);
 
         int loopTimes = AutoDuty.Configuration.Meta.LoopTimes;
-        if ((AutoDuty.Configuration.Meta.UseSliderInputs  && ImGui.SliderInt("Times", ref loopTimes, 1, 100)) ||
-            (!AutoDuty.Configuration.Meta.UseSliderInputs && ImGui.InputInt("Times", ref loopTimes, 1)))
+        if ((AutoDuty.Configuration.Meta.UseSliderInputs  && ImGui.SliderInt(Loc.Get("Runtime.UI.Times") + "###Times", ref loopTimes, 1, 100)) ||
+            (!AutoDuty.Configuration.Meta.UseSliderInputs && ImGui.InputInt(Loc.Get("Runtime.UI.Times") + "###Times", ref loopTimes, 1)))
         {
             if (loopTimes <= 0)
                 loopTimes = 1;
@@ -89,7 +89,7 @@ public sealed class MainWindow : Window, IDisposable
     {
         using (ImRaii.Disabled(!Plugin.States.HasFlag(PluginState.Looping) && !Plugin.States.HasFlag(PluginState.Navigating) && !ActiveHelper.AnyHelperRunning()))
         {
-            if (ImGui.Button($"Stop###Stop2"))
+            if (ImGui.Button(Loc.Get("Runtime.UI.Stop") + $"###Stop2"))
             {
                 StopAndReset();
                 return;
@@ -101,7 +101,7 @@ public sealed class MainWindow : Window, IDisposable
         {
             if (Plugin.Stage == Stage.Paused)
             {
-                if (ImGui.Button("Resume"))
+                if (ImGui.Button(Loc.Get("Runtime.UI.Resume") + "###Resume"))
                 {
                     Plugin.taskManager.StepMode = false;
                     Plugin.Stage = Plugin.previousStage;
@@ -110,7 +110,7 @@ public sealed class MainWindow : Window, IDisposable
             }
             else
             {
-                if (ImGui.Button("Pause")) Plugin.Stage = Stage.Paused;
+                if (ImGui.Button(Loc.Get("Runtime.UI.Pause") + "###Pause")) Plugin.Stage = Stage.Paused;
             }
         }
     }
@@ -125,7 +125,7 @@ public sealed class MainWindow : Window, IDisposable
     {
         ImGui.NewLine();
         if(Plugin.States.HasFlag(PluginState.Other))
-            if(ImGui.Button("Stop###Stop1"))
+            if(ImGui.Button(Loc.Get("Runtime.UI.Stop") + "###Stop1"))
                 StopAndReset();
 
         using (ImRaii.Disabled(Plugin.States.HasAnyFlag(PluginState.Looping, PluginState.Navigating, PluginState.Other)))
@@ -193,7 +193,7 @@ public sealed class MainWindow : Window, IDisposable
         {
             ImGuiEx.TextCentered(_popupText);
             ImGui.Spacing();
-            if (ImGuiHelper.CenteredButton("OK", .5f, 15))
+            if (ImGuiHelper.CenteredButton(Loc.Get("Runtime.UI.OK"), .5f, 15))
             {
                 _showPopup = false;
                 ImGui.CloseCurrentPopup();
@@ -258,7 +258,7 @@ public sealed class MainWindow : Window, IDisposable
                 if(!valid)
                 {
                     ImGui.NewLine();
-                    ImGui.TextColored(EzColor.Red, "You need to do the basic setup below. Enjoy");
+                    ImGui.TextColored(EzColor.Red, Loc.Get("Runtime.UI.Setup"));
                 }
 
                 function();
@@ -297,10 +297,10 @@ public sealed class MainWindow : Window, IDisposable
 
         if(DalamudHelper.IsOnStaging())
         {
-            ImGui.TextColored(GradientColor.Get(ImGuiHelper.ExperimentalColor, ImGuiHelper.ExperimentalColor2, 500), "NOT SUPPORTED ON STAGING.");
-            ImGui.Text("Please type in \"/xlbranch\" and pick Release, then restart the game.");
+            ImGui.TextColored(GradientColor.Get(ImGuiHelper.ExperimentalColor, ImGuiHelper.ExperimentalColor2, 500), Loc.Get("Runtime.UI.Staging"));
+            ImGui.Text(Loc.Get("Runtime.UI.SwitchRelease"));
 
-            if (!ImGui.CollapsingHeader("Use despite staging. Support will not be given##stagingHeader"))
+            if (!ImGui.CollapsingHeader(Loc.Get("Runtime.UI.AllowStaging") + "###Use despite staging. Support will not be given##stagingHeader"))
                 return;
         }
 

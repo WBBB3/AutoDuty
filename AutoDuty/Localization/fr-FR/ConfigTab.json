@@ -34,8 +34,7 @@
     "Duty": {
       "Header": "Paramètres de configuration des missions",
       "AutoLeaveDuty": "Quitter automatiquement la mission à la dernière boucle",
-      "AutoLeaveDutyHelp": "Quittera automatiquement le donjon à la fin du chemin.",
-      "BlockLeavingDuty": "Empêcher de quitter la mission avant sa complétion",
+      "AutoLeaveDutyHelp": "Quitte automatiquement le donjon uniquement une fois la mission terminée.",
       "AutoManageRotation": "Gérer automatiquement l'état du plugin de rotation",
       "AutoManageRotationHelp": "AutoDuty activera le plugin de rotation au début de chaque mission\\n*AutoDuty essaiera de les utiliser dans l'ordre de la liste",
       "Wrath": {

@@ -8,7 +8,20 @@
       "Repair": "修理装备",
       "Equip": "装备推荐装备",
       "Coffers": "开启宝箱",
-      "TripleTriad": "九宫幻卡"
+      "TripleTriad": "九宫幻卡",
+      "Armoire": "收藏柜",
+      "Glamour": "投影台",
+      "Shop": "商店",
+      "Retire": "返回",
+      "AutoRetainer": "雇员",
+      "AutoRetainerMulti": "AR 多角色",
+      "Discard": "丢弃",
+      "TripleTriadUse": "录入幻卡",
+      "TripleTriadSell": "出售幻卡",
+      "ConsumeItems": "使用物品",
+      "ExecuteCommands": "命令",
+      "Wait": "等待(?)",
+      "PlaySound": "音效"
     },
     "Tooltip": {
       "TurnIn": "点击前往大国防联军补给处，并调用 AutoRetainer 的军票上缴功能",
@@ -18,7 +31,8 @@
       "ExtractMissing": "魔晶石精制需要完成任务：物尽其用",
       "Repair": "点击修理装备",
       "Equip": "点击装备推荐装备",
-      "Coffers": "点击开启宝箱"
+      "Coffers": "点击开启宝箱",
+      "Shop": "点击后按配置在商店购买物品"
     },
     "Popup": {
       "MissingPlugin": "缺少插件",

@@ -76,7 +76,7 @@ namespace AutoDuty.Helpers
             if (GotoHelper.State == ActionState.Running)
                 return;
 
-            Plugin.action = "Retiring to Barracks";
+            Plugin.action = Loc.Get("Runtime.Actions.RetireBarracks");
 
             if (Svc.ClientState.TerritoryType == BarracksTerritoryType(PlayerHelper.GetGrandCompany()))
             {

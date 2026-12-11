@@ -66,7 +66,7 @@ public class GlamourChestHelper : ActiveHelperBase<GlamourChestHelper, GlamourLo
             return;
         }
 
-        Plugin.action = "Glamour Chest";
+        Plugin.action = Loc.Get("Runtime.Actions.Glamour");
 
         if(Svc.Targets.Target == null || Svc.Targets.Target.Struct()->EventHandler->Info.EventId != 721347)
         {

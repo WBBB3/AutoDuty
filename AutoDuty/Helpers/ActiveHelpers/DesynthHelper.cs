@@ -97,7 +97,7 @@ namespace AutoDuty.Helpers
                 return;
             }
 
-            Plugin.action = "Desynthing Inventory";
+            Plugin.action = Loc.Get("Runtime.Actions.DesynthInventory");
 
             if (InventoryManager.Instance()->GetEmptySlotsInBag() < 1)
             {

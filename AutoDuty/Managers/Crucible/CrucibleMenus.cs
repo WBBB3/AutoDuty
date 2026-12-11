@@ -254,7 +254,7 @@ namespace AutoDuty.Managers
             this.fightNext   = now + CommenceRetry;
             this.confirmFrom = now;
             ADLogging.Debug("Crucible: Commencing the battle");
-            this.Status = "Commencing the battle";
+            this.Status = Loc.Get("Runtime.Actions.StartBattle");
             return true;
         }
 
@@ -470,7 +470,7 @@ namespace AutoDuty.Managers
                 if (!this.closedThisVisit)
                 {
                     this.closedThisVisit = true;
-                    this.Status          = $"Shop done, {coins} coins left";
+                    this.Status          = Loc.Get("Runtime.Status.ShopDone", coins);
                     ADLogging.Info($"[Crucible] Shop: done with {coins} coins left");
 
                     if (Screens.ItemShop.Close(shop))
@@ -480,7 +480,7 @@ namespace AutoDuty.Managers
                 return;
             }
 
-            this.Status = $"Buying {CrucibleItemData.NameOf(buy.Item)} for {buy.Price}";
+            this.Status = Loc.Get("Runtime.Status.Buy", CrucibleItemData.NameOf(buy.Item), buy.Price);
             ADLogging.Info($"[Crucible] Shop: buying {CrucibleItemData.NameOf(buy.Item)} for {buy.Price} of {coins} coins");
 
             this.shopTried.Add(buy.Item);
@@ -653,7 +653,7 @@ namespace AutoDuty.Managers
 
                 this.itemLastUse = now;
 
-                this.Status       = $"Using {pick.Name} at {hp:P0}";
+                this.Status       = Loc.Get("Runtime.Status.Use", pick.Name, hp);
                 ADLogging.Info($"[Crucible] Items: using {pick.Name} (slot {slot}) at {hp:P0} {(InArena ? "in a fight" : "on the board")}");
 
                 return true;

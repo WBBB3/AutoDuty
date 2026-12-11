@@ -182,7 +182,7 @@ namespace AutoDuty.Helpers
 
                                                   if (inline)
                                                       ImGui.SameLine();
-                                                  ImGui.Text($"{(inline ? "| " : "\t")}powered by ");
+                                                  ImGui.Text(Loc.Get("Runtime.UI.PoweredBy", (inline ? "| " : "\t")));
                                                   ImGui.SameLine(0, 1);
                                                   ImGui.TextColored(LinkColor, string.Join(", ", pluginsArray.Select(plugin => plugin.GetExternalPluginName())));
                                               }, true);
@@ -202,12 +202,12 @@ namespace AutoDuty.Helpers
                                                   ImGui.AlignTextToFramePadding();
                                                   if (inline)
                                                       ImGui.SameLine();
-                                                  ImGui.Text(message ?? $"{(inline ? "| " : "\t")} requires ");
+                                                  ImGui.Text(message ?? Loc.Get("Runtime.UI.Requires", (inline ? "| " : "\t")));
                                                   ImGui.SameLine(0, 1);
                                                   ImGui.TextColored(LinkColor, string.Join(", ", pluginsArray.Select(plugin => plugin.GetExternalPluginName())));
 
                                                   ImGui.SameLine(0, 5);
-                                                  if (ImGui.Button($"Install##InstallExternalPlugin_{plugins}_{id}"))
+                                                  if (ImGui.Button(Loc.Get("Runtime.UI.Install") + $"###InstallExternalPlugin_{plugins}_{id}"))
                                                       PluginInstaller.InstallPlugin(plugins);
                                               }, false);
             }
@@ -288,6 +288,7 @@ namespace AutoDuty.Helpers
         private static readonly int[] NumDaysPerMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
         private static float LongestMonthWidth;
+        private static string CalendarLanguage = string.Empty;
         private static readonly float[] MonthWidths = new float[12];
 
         private static uint LastOpenComboID;
@@ -372,11 +373,13 @@ namespace AutoDuty.Helpers
         {
             isOpen = false;
             using var mono = ImRaii.PushFont(UiBuilder.MonoFont);
-            if (LongestMonthWidth == 0.0f)
+            if (LongestMonthWidth == 0.0f || CalendarLanguage != Configurations.ConfigurationMain.Instance.Language)
             {
+                LongestMonthWidth = 0.0f;
+                CalendarLanguage = Configurations.ConfigurationMain.Instance.Language;
                 for (var i = 0; i < 12; i++)
                 {
-                    var mw = ImGui.CalcTextSize(MonthNames[i]).X;
+                    var mw = ImGui.CalcTextSize(Loc.DisplayText(MonthNames[i])).X;
 
                     MonthWidths[i] = mw;
                     LongestMonthWidth = Math.Max(LongestMonthWidth, mw);
@@ -443,7 +446,7 @@ namespace AutoDuty.Helpers
                 var pos = ImGui.GetCursorScreenPos();
                 pos = pos with { X = pos.X + ((LongestMonthWidth - monthWidth) * 0.5f) };
 
-                ImGui.GetForegroundDrawList().AddText(pos, color, MonthNames[dateOut.Month - 1]);
+                ImGui.GetForegroundDrawList().AddText(pos, color, Loc.DisplayText(MonthNames[dateOut.Month - 1]));
 
                 ImGui.SameLine(0, LongestMonthWidth + style.ItemSpacing.X * 2);
 
@@ -501,7 +504,7 @@ namespace AutoDuty.Helpers
                 {
                     using var textColor = ImRaii.PushColor(ImGuiCol.Text, CalculateTextColor(), dw == 0);
 
-                    ImGui.Text($"{(dw == 0 ? "" : " ")}{DayNames[dw]}");
+                    ImGui.Text($"{(dw == 0 ? "" : " ")}{Loc.DisplayText(DayNames[dw])}");
                     if (dw == 0)
                         ImGui.Separator();
                     else

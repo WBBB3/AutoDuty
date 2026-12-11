@@ -34,8 +34,7 @@
     "Duty": {
       "Header": "コンテンツ設定",
       "AutoLeaveDuty": "最終ループでコンテンツから自動退出",
-      "AutoLeaveDutyHelp": "経路完了後にダンジョンから自動退出します。",
-      "BlockLeavingDuty": "完了までコンテンツ退出をブロック",
+      "AutoLeaveDutyHelp": "コンテンツ完了後にのみ自動退出します。",
       "AutoManageRotation": "ローテーションプラグイン状態を自動管理",
       "AutoManageRotationHelp": "各コンテンツの開始時にAutoDutyがローテーションプラグインを自動的に有効化します。\n※「All」選択時：一覧の上から順に有効化を試みます。",
       "Wrath": {

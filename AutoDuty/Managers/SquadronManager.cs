@@ -1,11 +1,11 @@
-﻿using AutoDuty.Helpers;
+﻿using AutoDuty.Logging;
+using AutoDuty.Helpers;
 using Dalamud.Game.ClientState.Objects.Types;
 using ECommons;
 using ECommons.Automation.NeoTaskManager;
 using ECommons.DalamudServices;
 using ECommons.UIHelpers.AtkReaderImplementations;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using AutoDuty.Logging;
 
 namespace AutoDuty.Managers
 {
@@ -28,7 +28,7 @@ namespace AutoDuty.Managers
                 return;
             }
             _taskManager.Enqueue(() => ADLogging.Info($"Queueing Squadron: {content.Name}"), "RegisterSquadron");
-            _taskManager.Enqueue(() => Plugin.action = $"Queueing Squadron: {content.Name}", "RegisterSquadron");
+            _taskManager.Enqueue(() => Plugin.action = Loc.Get("Runtime.Status.QueueSquadron", content.Name), "RegisterSquadron");
 
             AtkUnitBase* captureAddon = null;
 

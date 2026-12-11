@@ -128,7 +128,7 @@ namespace AutoDuty.Windows
                     if (item.actionName == "MoveTo")
                         continue;
 
-                    if (ImGui.Selectable(item.actionName))
+                    if (ImGui.Selectable($"{Loc.DisplayText(item.actionName)}###{item.actionName}"))
                     {
                         _buildListSelected = -1;
                         _actionText        = item.actionName;
@@ -175,7 +175,7 @@ namespace AutoDuty.Windows
                         ActionWindow.NewAction(_action);
                     }
 
-                    ImGuiComponents.HelpMarker(item.actionHelp);
+                    ImGuiComponents.HelpMarker(Loc.DisplayText(item.actionHelp));
                 }
 
                 ImGui.EndPopup();
@@ -437,7 +437,7 @@ namespace AutoDuty.Windows
             {
                 this.action = newAction;
 
-                this.WindowName       = $"Add Action {this.action.Name}###AddActionUI";
+                this.WindowName       = Loc.Get("Runtime.UI.AddAction", this.action.Name) + $"###AddActionUI";
                 this.actionDefinition = Plugin.actions.actionsList.FirstOrDefault(a => a.actionName == this.action.Name);
                 
                 this.RequestFocus = true;
@@ -449,7 +449,7 @@ namespace AutoDuty.Windows
             {
                 this.action = originalAction.JSONClone(ConfigurationMain.JsonSerializerSettings);
 
-                this.WindowName    = $"Edit Action {this.action.Name}###AddActionUI";
+                this.WindowName    = Loc.Get("Runtime.UI.EditAction", this.action.Name) + $"###AddActionUI";
                 this.actionDefinition = Plugin.actions.actionsList.FirstOrDefault(a => a.actionName == this.action.Name);
 
                 this.RequestFocus = true;
@@ -576,7 +576,7 @@ namespace AutoDuty.Windows
                         if (this.actionDefinition.arguments.Length > i)
                         {
                             ImGui.SameLine();
-                            ImGui.TextColored(_argumentTextColor, this.actionDefinition.arguments[i]);
+                            ImGui.TextColored(_argumentTextColor, Loc.DisplayText(this.actionDefinition.arguments[i]));
                             ImGui.SameLine();
                         }
 

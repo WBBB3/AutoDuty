@@ -1,3 +1,4 @@
+using AutoDuty.Logging;
 using AutoDuty.Helpers;
 using ECommons;
 using ECommons.Automation.NeoTaskManager;
@@ -5,7 +6,6 @@ using ECommons.DalamudServices;
 using ECommons.Throttlers;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel;
-using AutoDuty.Logging;
 
 namespace AutoDuty.Managers
 {
@@ -58,7 +58,7 @@ namespace AutoDuty.Managers
             }
 
             _taskManager.Enqueue(() => ADLogging.Info($"Queueing Crucible: {content.Name} (board {board})"), "RegisterCrucible");
-            _taskManager.Enqueue(() => Plugin.action = $"Queueing Crucible: {content.Name}",              "RegisterCrucible");
+            _taskManager.Enqueue(() => Plugin.action = Loc.Get("Runtime.Status.QueueCrucible", content.Name),              "RegisterCrucible");
 
             if (!PlayerHelper.IsValid)
             {

@@ -21,7 +21,9 @@ namespace AutoDuty.Managers
 
     public sealed record CrucibleBoardStop(int Id, CrucibleStopKind Kind, int Number, int GridX, int GridY, Vector2 Position, uint Icon)
     {
-        public string Label => this.Number > 0 ? $"{this.Kind} #{this.Number}" : this.Kind.ToString();
+        public string Label => this.Number > 0
+                                   ? $"{Loc.Get($"Runtime.Board.{this.Kind}")} #{this.Number}"
+                                   : Loc.Get($"Runtime.Board.{this.Kind}");
     }
 
     public readonly record struct CrucibleBoardPath(int From, int To);

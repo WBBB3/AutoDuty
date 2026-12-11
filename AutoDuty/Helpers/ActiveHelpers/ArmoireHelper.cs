@@ -57,7 +57,7 @@ public class ArmoireHelper : ActiveHelperBase<ArmoireHelper, ArmoireLoopActionCo
             return;
         }
 
-        Plugin.action = "Armoire";
+        Plugin.action = Loc.Get("Runtime.Actions.Armoire");
 
         if(Svc.Targets.Target == null || Svc.Targets.Target.Struct()->EventHandler->Info.EventId != 720978)
         {

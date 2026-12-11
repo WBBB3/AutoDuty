@@ -1,3 +1,4 @@
+using AutoDuty.Logging;
 global using AutoDuty.Managers;
 global using ECommons.GameHelpers;
 global using static AutoDuty.AutoDuty;
@@ -7,7 +8,6 @@ global using static AutoDuty.Data.Extensions;
 using AutoDuty.External;
 using AutoDuty.Helpers;
 using AutoDuty.IPC;
-using AutoDuty.Properties;
 using AutoDuty.Updater;
 using AutoDuty.Windows;
 using Dalamud.Game.ClientState.Conditions;
@@ -18,24 +18,18 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using ECommons;
-using ECommons.Automation;
 using ECommons.DalamudServices;
 using ECommons.ExcelServices;
 using ECommons.GameFunctions;
 using ECommons.Throttlers;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
-using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using Serilog.Events;
 using System.Diagnostics;
 using System.Numerics;
 
 namespace AutoDuty;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text.RegularExpressions;
+
 using Configurations;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Enums;
@@ -45,11 +39,12 @@ using ECommons.Automation.NeoTaskManager;
 using ECommons.Configuration;
 using ECommons.EzIpcManager;
 using ECommons.IPC.Subscribers;
-using FFXIVClientStructs.FFXIV.Client.UI.Arrays;
-using FFXIVClientStructs.FFXIV.Client.UI.Misc;
-using Logging;
 using Multibox;
 using Pictomancy;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using static Data.Classes;
 using ClassJob = Lumina.Excel.Sheets.ClassJob;
 using TaskManager = ECommons.Automation.NeoTaskManager.TaskManager;
@@ -58,7 +53,7 @@ using TaskManager = ECommons.Automation.NeoTaskManager.TaskManager;
 // Scrapped interable list, going to implement an internal list that when a interactable step end in fail, the Dataid gets add to the list and is scanned for from there on out, if found we goto it and get it, then remove from list.
 // Need to expand AutoRepair to include check for level and stuff to see if you are eligible for self repair. and check for dark matter
 
-public sealed class AutoDuty : IDalamudPlugin
+public sealed partial class AutoDuty : IDalamudPlugin
 {
     [PluginService]
     internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
@@ -147,6 +142,7 @@ public sealed class AutoDuty : IDalamudPlugin
                     this.StopAndResetAll();
                     break;
                 case Stage.Paused:
+                    ADLogging.Warning($"Navigation pause requested: stage={field}, index={this.indexer}, task={this.taskManager.CurrentTask?.Name ?? "none"}\n{new StackTrace(1, false)}");
                     this.previousStage = this.Stage;
                     if (VNavmesh_IPCSubscriber.Path_NumWaypoints > 0)
                         VNavmesh_IPCSubscriber.Path_Stop();
@@ -158,7 +154,7 @@ public sealed class AutoDuty : IDalamudPlugin
                     this.ActionInvoke();
                     break;
                 case Stage.Condition:
-                    this.action = $"ConditionChange";
+                    this.action = Loc.Get("Runtime.Actions.Condition");
                     SchedulerHelper.ScheduleAction("ConditionChangeStageReadingPath", () => field = Stage.Reading_Path,
                                                    () => !Svc.Condition[ConditionFlag.BetweenAreas] && !Svc.Condition[ConditionFlag.BetweenAreas51] && !Svc.Condition[ConditionFlag.Jumping61]);
                     break;
@@ -257,9 +253,15 @@ public sealed class AutoDuty : IDalamudPlugin
     } = PluginState.None;
 
     internal int  indexer         = -1;
+    private int navigationRetryIndex = -1;
+    private int navigationRetryCount;
+    private Vector3? navigationRecoveryDestination;
+    private GroundPathRecovery? navigationRecovery;
+    private Vector3? navigationLastPosition;
+    private long navigationPositionStableSince;
     internal bool mainListClicked = false;
 
-    internal static IGameObject? ClosestObject => 
+    internal static IGameObject? ClosestObject =>
         Svc.Objects.Where(o => o.IsTargetable && o.ObjectKind.EqualsAny(ObjectKind.EventObj, ObjectKind.BattleNpc)).
             OrderBy(ObjectHelper.GetDistanceToPlayer).TryGetFirst(out IGameObject gameObject) ? gameObject : null;
     internal readonly OverrideCamera           overrideCamera = null!;
@@ -297,11 +299,16 @@ public sealed class AutoDuty : IDalamudPlugin
     public readonly bool           isDev;
 
     private readonly (string[] keywords, string description, Action<string[]> action)[] commands = null!;
+    private readonly CommandInfo? commandInfo;
 
     public DutyDataTemporary? DutyData { get; set; } = new();
 
     public AutoDuty()
     {
+#if ONLINE_INSTALL_ONLY
+        if (PluginInterface.IsDev)
+            throw new InvalidOperationException("本插件仅支持在线安装，请从插件库安装。");
+#endif
         try
         {
             Plugin = this;
@@ -324,13 +331,13 @@ public sealed class AutoDuty : IDalamudPlugin
             this.assemblyFileInfo      = PluginInterface.AssemblyLocation;
             this.assemblyDirectoryInfo = this.assemblyFileInfo.Directory;
 
-            this.Version = 
+            this.Version =
                 ((PluginInterface.IsDev     ? new Version(0,0,0, 402) :
                   PluginInterface.IsTesting ? PluginInterface.Manifest.TestingAssemblyVersion ?? PluginInterface.Manifest.AssemblyVersion : PluginInterface.Manifest.AssemblyVersion)!).Revision;
 
             if (!this.configDirectory.Exists)
                 this.configDirectory.Create();
-            if (!this.pathsDirectory.Exists) 
+            if (!this.pathsDirectory.Exists)
                 this.pathsDirectory.Create();
 
             this.taskManager = new TaskManager(new TaskManagerConfiguration()
@@ -366,207 +373,19 @@ public sealed class AutoDuty : IDalamudPlugin
             this.CrucibleBoardWindow = new CrucibleBoardWindow();
             this.windowSystem.AddWindow(this.CrucibleBoardWindow);
 
-            if (Svc.ClientState.IsLoggedIn) 
+            if (Svc.ClientState.IsLoggedIn)
                 this.ClientStateOnLogin();
-            
+
             ActiveHelper.InvokeAllHelpers();
 
-            this.commands =
-            [
-                (["config", "cfg"], "opens config window / modifies config", argsArray =>
-                                                                             {
-                                                                                 if (argsArray.Length < 2)
-                                                                                     this.OpenConfigUI();
-                                                                                 else if (argsArray[1] == "list")
-                                                                                     ConfigHelper.ListConfig();
-                                                                                 else
-                                                                                     ConfigHelper.ModifyConfig(argsArray[1], argsArray[2..]);
-                                                                             }),
-                (["start"], "starts autoduty when in a Duty", _ => this.Run(Svc.ClientState.TerritoryType, 1)),
-                (["stop"], "stops everything", _ => Plugin.Stage = Stage.Stopped),
-                (["pause"], "pause route", _ => Plugin.Stage     = Stage.Paused),
-                (["board"], "opens the Crucible board map", _ => this.CrucibleBoardWindow.Toggle()),
-                (["resume"], "resume route", _ =>
-                                             {
-                                                 if (Plugin.Stage == Stage.Paused)
-                                                 {
-                                                     Plugin.taskManager.StepMode =  false;
-                                                     Plugin.Stage                =  Plugin.previousStage;
-                                                     Plugin.States               &= ~PluginState.Paused;
-                                                 }
-                                             }),
-                (["queue"], "queues duty", argsArray =>
-                                           {
-                                               QueueHelper.Invoke(ContentHelper.DictionaryContent
-                                                                               .FirstOrDefault(x => x.Value.Name!.Equals(string.Join(" ", argsArray).Replace("queue ", string.Empty), StringComparison.InvariantCultureIgnoreCase)).Value ??
-                                                                  null,
-                                                                  Configuration.Meta.DutyModeEnum);
-                                           }),
-                (["overlay"], "opens overlay", argsArray =>
-                                               {
-                                                   if (argsArray.Length == 1)
-                                                   {
-                                                       Configuration.Overlay.Show = true;
-                                                       this.Overlay.IsOpen       = true;
-
-                                                       if (!Plugin.States.HasAnyFlag(PluginState.Looping, PluginState.Navigating))
-                                                           Configuration.Overlay.HideWhenStopped = false;
-                                                   }
-                                                   else
-                                                   {
-                                                       switch (argsArray[1].ToLower())
-                                                       {
-                                                           case "lock":
-                                                               if (this.Overlay.Flags.HasFlag(ImGuiWindowFlags.NoMove))
-                                                                   this.Overlay.Flags -= ImGuiWindowFlags.NoMove;
-                                                               else
-                                                                   this.Overlay.Flags |= ImGuiWindowFlags.NoMove;
-                                                               break;
-                                                           case "nobg":
-                                                               if (this.Overlay.Flags.HasFlag(ImGuiWindowFlags.NoBackground))
-                                                                   this.Overlay.Flags -= ImGuiWindowFlags.NoBackground;
-                                                               else
-                                                                   this.Overlay.Flags |= ImGuiWindowFlags.NoBackground;
-                                                               break;
-                                                       }
-                                                   }
-                                               }),
-                (["skipstep"], "skips the current step", _ =>
-                                                         {
-                                                             if (this.States.HasFlag(PluginState.Navigating))
-                                                             {
-                                                                 this.indexer++;
-                                                                 this.Stage = Stage.Reading_Path;
-                                                             }
-                                                         }),
-                (["movetoflag"], "moves to the flag map marker", _ => MapHelper.MoveToMapMarker()),
-                (["ttfull"], "opens packs, registers cards and sells the rest", _ =>
-                                                                                {
-                                                                                    this.taskManager.Enqueue(CofferHelper.Invoke);
-                                                                                    this.taskManager.Enqueue(() => CofferHelper.State == ActionState.None, new TaskManagerConfiguration(600_000));
-                                                                                    this.taskManager.Enqueue(TripleTriadCardUseHelper.Invoke);
-                                                                                    this.taskManager.EnqueueDelay(200);
-                                                                                    this.taskManager.Enqueue(() => TripleTriadCardUseHelper.State == ActionState.None, new TaskManagerConfiguration(600_000));
-                                                                                    this.taskManager.EnqueueDelay(200);
-                                                                                    this.taskManager.Enqueue(TripleTriadCardSellHelper.Invoke);
-                                                                                    this.taskManager.Enqueue(() => TripleTriadCardSellHelper.State == ActionState.None, new TaskManagerConfiguration(120_000));
-                                                                                }),
-                (["run"], "starts auto duty in territory type specified", argsArray =>
-                                                                          {
-                                                                              const string failPreMessage = "Run Error: Incorrect usage: ";
-
-                                                                              const string failPostMessageLev =
-                                                                                  "\nCorrect usage: /autoduty run LoopTimesInteger\nexample: /autoduty run 10";
-
-                                                                              if (Plugin.LevelingEnabled)
-                                                                              {
-                                                                                  if (argsArray.Length < 2)
-                                                                                  {
-                                                                                      ADLogging.Info($"{failPreMessage}Argument count must be at least 3, you inputted {argsArray.Length - 1}{failPostMessageLev}");
-                                                                                      return;
-                                                                                  }
-
-                                                                                  if (!int.TryParse(argsArray[1], out int loopTimesLev))
-                                                                                  {
-                                                                                      ADLogging.Info($"{failPreMessage}Argument 1 must be an integer, you inputted {argsArray[3]}{failPostMessageLev}");
-                                                                                      return;
-                                                                                  }
-
-                                                                                  this.Run(0, loopTimesLev);
-                                                                                  return;
-                                                                              }
-
-                                                                              const string failPostMessage =
-                                                                                  "\nCorrect usage: /autoduty run DutyMode TerritoryTypeInteger LoopTimesInteger (optional)BareModeBool\nexample: /autoduty run Support 1036 10 true\nYou can get the TerritoryTypeInteger from /autoduty tt name of territory (will be logged and copied to clipboard)";
-
-                                                                              if (argsArray.Length < 4)
-                                                                              {
-                                                                                  ADLogging.Info($"{failPreMessage}Argument count must be at least 3, you inputted {argsArray.Length - 1}{failPostMessage}");
-                                                                                  return;
-                                                                              }
-
-                                                                              if (!Enum.TryParse(argsArray[1], true, out DutyMode dutyMode))
-                                                                              {
-                                                                                  ADLogging.Info($"{failPreMessage}Argument 1 must be a DutyMode enum Type, you inputted {argsArray[1]}{failPostMessage}");
-                                                                                  return;
-                                                                              }
-
-                                                                              if (!uint.TryParse(argsArray[2], out uint territoryType))
-                                                                              {
-                                                                                  ADLogging.Info($"{failPreMessage}Argument 2 must be an unsigned integer, you inputted {argsArray[2]}{failPostMessage}");
-                                                                                  return;
-                                                                              }
-
-                                                                              if (!int.TryParse(argsArray[3], out int loopTimes))
-                                                                              {
-                                                                                  ADLogging.Info($"{failPreMessage}Argument 3 must be an integer, you inputted {argsArray[3]}{failPostMessage}");
-                                                                                  return;
-                                                                              }
-
-                                                                              if (!ContentHelper.DictionaryContent.TryGetValue(territoryType, out Content? content))
-                                                                              {
-                                                                                  ADLogging.Info($"{failPreMessage}Argument 2 value was not in our ContentList or has no Path, you inputted {argsArray[2]}{failPostMessage}");
-                                                                                  return;
-                                                                              }
-
-                                                                              if (!content.DutyModes.HasFlag(dutyMode))
-                                                                              {
-                                                                                  Svc.Log
-                                                                                     .Info($"{failPreMessage}Argument 2 value was not of type {dutyMode}, which you inputted in Argument 1, Argument 2 value was {argsArray[2]}{failPostMessage}");
-                                                                                  return;
-                                                                              }
-
-                                                                              if (!content.CanRun(mode: dutyMode))
-                                                                              {
-                                                                                  string failReason = !UIState.IsInstanceContentCompleted(content.Id) ?
-                                                                                                          "You don't have it unlocked" :
-                                                                                                          (!ContentPathsManager.DictionaryPaths.ContainsKey(content.TerritoryType) ?
-                                                                                                               "There is no path file" :
-                                                                                                               (PlayerHelper.GetCurrentLevelFromSheet() < content.ClassJobLevelRequired ?
-                                                                                                                    $"Your Lvl({PlayerHelper.GetCurrentLevelFromSheet()}) is less than {content.ClassJobLevelRequired}" :
-                                                                                                                    (InventoryHelper.CurrentItemLevel < content.ItemLevelRequired ?
-                                                                                                                         $"Your iLvl({InventoryHelper.CurrentItemLevel}) is less than {content.ItemLevelRequired}" :
-                                                                                                                         "Your trust party is not of correct levels")));
-                                                                                  ADLogging.Info($"Unable to run {content.Name}, {failReason} {content.CanTrustRun()}");
-                                                                                  return;
-                                                                              }
-
-                                                                              Configuration.Meta.DutyModeEnum = dutyMode;
-
-                                                                              this.Run(territoryType, loopTimes, bareMode: argsArray.Length > 4 && bool.TryParse(argsArray[4], out bool parsedBool) && parsedBool);
-                                                                          }),
-                (["dataid"], "Logs and copies your target's dataid to clipboard", argsArray =>
-                                                                                  {
-                                                                                      IGameObject? obj = null;
-                                                                                      if (argsArray.Length == 2)
-                                                                                          obj = Svc.Objects[int.TryParse(argsArray[1], out int index) ? index : -1] ?? null;
-                                                                                      else
-                                                                                          obj = ObjectHelper.GetObjectByName(Svc.Targets.Target?.Name.TextValue ?? "");
-
-                                                                                      ADLogging.Info($"{obj?.BaseId}");
-                                                                                      ImGui.SetClipboardText($"{obj?.BaseId}");
-                                                                                  }),
-                (["leveling"], "Enables leveling mode (0 = disabled)", argsArray =>
-                                                                       {
-                                                                           if(argsArray.Length == 2)
-                                                                               if(int.TryParse(argsArray[1], out int levelingMode))
-                                                                               {
-                                                                                   this.LevelingModeEnum = (LevelingMode) levelingMode;
-                                                                                   return;
-                                                                               }
-
-                                                                           this.LevelingModeEnum = LevelingMode.None;
-                                                                       }),
-            ];
-            this.commands = [.. this.commands.Concat(ActiveHelper.activeHelpers.Where(iah => iah.Commands != null).
-                                                                  Select<IActiveHelper, (string[], string, Action<string[]>)>(iah => (iah.Commands!, iah.CommandDescription!, iah.OnCommand)))];
+            this.commands = this.CreateCommands();
 
             Svc.Commands.AddHandler("/ad", new CommandInfo(this.OnCommand));
-            Svc.Commands.AddHandler(CommandName, new CommandInfo(this.OnCommand)
-                                                 {
-                                                     HelpMessage = string.Join("\n", this.commands.Select(tuple => $"/autoduty or /ad {string.Join(" / ", tuple.Item1)} -> {tuple.Item2}"))
-                                                 });
-
+            this.commandInfo = new CommandInfo(this.OnCommand)
+                               {
+                                   HelpMessage = this.GetCommandHelp()
+                               };
+            Svc.Commands.AddHandler(CommandName, this.commandInfo);
 
             PluginInterface.UiBuilder.Draw         += this.DrawUI;
             PluginInterface.UiBuilder.OpenConfigUi += this.OpenConfigUI;
@@ -587,112 +406,6 @@ public sealed class AutoDuty : IDalamudPlugin
         catch (Exception e)
         {
             ADLogging.Info($"Failed loading plugin\n{e}");
-        }
-    }
-
-    private unsafe void OnCommand(string command, string args)
-    {
-        Match        match   = RegexHelper.ArgumentParserRegex().Match(args.ToLower());
-        List<string> matches = [];
-
-        while (match.Success)
-        {
-            matches.Add(match.Groups[match.Groups[1].Length > 0 ? 1 : 0].Value);
-            match = match.NextMatch();
-        }
-
-        string[] argsArray = matches.Count > 0 ? [..matches] : [string.Empty];
-        string check = argsArray[0];
-
-        ADLogging.Debug("command with: " + args);
-
-
-        switch (argsArray[0])
-        {
-            case "":
-                this.OpenMainUI();
-                break;
-            case "moveto":
-                string[] argss = args.Replace("moveto ", "").Split("|");
-                string[] vs    = argss[1].Split(", ");
-                Vector3      v3    = new(float.Parse(vs[0]), float.Parse(vs[1]), float.Parse(vs[2]));
-
-                GotoHelper.Invoke(Convert.ToUInt32(argss[0]), [v3], argss.Length > 2 ? float.Parse(argss[2]) : 0.25f, argss.Length > 3 ? float.Parse(argss[3]) : 0.25f);
-                break;
-            case "spew":
-                IGameObject? spewObj = null;
-                spewObj = argsArray.Length == 2 ? 
-                              ObjectHelper.GetObjectByDataId(uint.TryParse(argsArray[1], out uint dataId) ? dataId : 0) : 
-                              ObjectHelper.GetObjectByName(Svc.Targets.Target?.Name.TextValue ?? "");
-
-                if (spewObj == null) 
-                    return;
-
-                GameObject* gObj = spewObj.Struct();
-
-                static void PrintInfo(Func<string> info)
-                {
-                    try
-                    {
-                        ADLogging.Info(info());
-                    }
-                    catch (Exception ex)
-                    {
-                        ADLogging.Info($": {ex}");
-                    }
-                }
-
-                PrintInfo(() => $"Spewing Object Information for: {gObj->NameString}");
-                PrintInfo(() => $"Spewing Object Information for: {gObj->GetName()}");
-                //DrawObject: {gObj->DrawObject}\n
-                //LayoutInstance: { gObj->LayoutInstance}\n
-                //EventHandler: { gObj->EventHandler}\n
-                //LuaActor: {gObj->LuaActor}\n
-                PrintInfo(() => $"DefaultPosition: {gObj->DefaultPosition}");
-                PrintInfo(() => $"DefaultRotation: {gObj->DefaultRotation}");
-                PrintInfo(() => $"EventState: {gObj->EventState}");
-                PrintInfo(() => $"EntityId {gObj->EntityId}");
-                PrintInfo(() => $"LayoutId: {gObj->LayoutId}");
-                PrintInfo(() => $"BaseId {gObj->BaseId}");
-                PrintInfo(() => $"OwnerId: {gObj->OwnerId}");
-                PrintInfo(() => $"ObjectIndex: {gObj->ObjectIndex}");
-                PrintInfo(() => $"ObjectKind {gObj->ObjectKind}");               
-                PrintInfo(() => $"SubKind: {gObj->SubKind}");
-                PrintInfo(() => $"Sex: {gObj->Sex}");
-                PrintInfo(() => $"CurrentDistance (YalmDistanceFromPlayerX): {gObj->CurrentDistance}");
-                PrintInfo(() => $"TargetStatus: {gObj->NextTargetStatus}");
-                PrintInfo(() => $"NextDistance (YalmDistanceFromPlayerZ): {gObj->NextDistance}");
-                PrintInfo(() => $"TargetableStatus: {gObj->TargetableStatus}");
-                PrintInfo(() => $"Position: {gObj->Position}");
-                PrintInfo(() => $"Rotation: {gObj->Rotation}");
-                PrintInfo(() => $"Scale: {gObj->Scale}");
-                PrintInfo(() => $"Height: {gObj->Height}");
-                PrintInfo(() => $"VfxScale: {gObj->VfxScale}");
-                PrintInfo(() => $"HitboxRadius: {gObj->HitboxRadius}");
-                PrintInfo(() => $"DrawOffset: {gObj->DrawOffset}");
-                PrintInfo(() => $"EventId: {gObj->EventId.Id}");
-                PrintInfo(() => $"FateId: {gObj->FateId}");
-                PrintInfo(() => $"NamePlateIconId: {gObj->NamePlateIconId}");
-                PrintInfo(() => $"RenderFlags: {gObj->RenderFlags}");
-                PrintInfo(() => $"GetGameObjectId().ObjectId: {gObj->GetGameObjectId().ObjectId}");
-                PrintInfo(() => $"GetGameObjectId().Type: {gObj->GetGameObjectId().Type}");
-                PrintInfo(() => $"GetObjectKind: {gObj->GetObjectKind()}");
-                PrintInfo(() => $"GetIsTargetable: {gObj->GetIsTargetable()}");
-                PrintInfo(() => $"GetName: {gObj->GetName()}");
-                PrintInfo(() => $"GetRadius: {gObj->GetRadius()}");
-                PrintInfo(() => $"GetHeight: {gObj->GetHeight()}");
-                PrintInfo(() => $"GetDrawObject: {*gObj->GetDrawObject()}");
-                PrintInfo(() => $"GetNameId: {gObj->GetNameId()}");
-                PrintInfo(() => $"IsDead: {gObj->IsDead()}");
-                PrintInfo(() => $"IsNotMounted: {gObj->IsNotMounted()}");
-                PrintInfo(() => $"IsCharacter: {gObj->IsCharacter()}");
-                PrintInfo(() => $"IsReadyToDraw: {gObj->IsReadyToDraw()}");
-                break;
-            default:
-                (string[] keywords, string __, Action<string[]> action) cmd = this.commands.OrderBy(cmd => cmd.keywords.Min(key => ImGuiHelper.ComputeLevenshteinDistance(key, check))).First();
-                ADLogging.Debug("Executing " + string.Join(", ", cmd.keywords));
-                cmd.action(argsArray);
-                break;
         }
     }
 
@@ -721,7 +434,7 @@ public sealed class AutoDuty : IDalamudPlugin
                                                           if (Configuration.Meta.ShowMainWindowOnStartup)
                                                               SchedulerHelper.ScheduleAction("ShowMainWindowOnStartup", this.OpenMainUI, () => PlayerHelper.IsReady);
                                                       }, () => ConfigurationMain.Instance.Initialized);
-                                
+
     }
 
     private void UiBuilderOnDraw()
@@ -734,7 +447,7 @@ public sealed class AutoDuty : IDalamudPlugin
             {
                 BuildTab.DrawHelper(drawList);
 
-                if (Configuration.DutyConfig.PathDrawEnabled && this.CurrentTerritoryContent?.TerritoryType == Svc.ClientState.TerritoryType && this.Actions.Count != 0 && 
+                if (Configuration.DutyConfig.PathDrawEnabled && this.CurrentTerritoryContent?.TerritoryType == Svc.ClientState.TerritoryType && this.Actions.Count != 0 &&
                     (this.indexer < 0 || this.indexer >= this.Actions.Count || !this.Actions[this.indexer].Name.Equals("Boss") || this.Stage != Stage.Action))
                 {
                     Vector3 lastPos         = Player.Position;
@@ -862,7 +575,26 @@ public sealed class AutoDuty : IDalamudPlugin
 
                 this.pathFile = path?.FilePath ?? "";
                 if (path?.Actions != null)
+                {
                     this.Actions = [..path.Actions];
+
+                    // 龙巢神殿一王后的陡坡未连入导航网格，仅在这段已知过渡中使用直线移动。
+                    if (container.ID == 1065)
+                    {
+                        Vector3 landing = new(216.35f, 10.59f, -158.95f);
+                        int descentIndex = this.Actions.FindIndex(a => a.Position == landing && a.Name is "MoveTo" or "StopForCombat");
+                        if (descentIndex >= 0 &&
+                            !this.Actions.Any(a => a.Position == landing && a.Name == "MoveTo" &&
+                                                   a.Arguments.Count > 0 && bool.TryParse(a.Arguments[0], out bool useMesh) && !useMesh))
+                        {
+                            this.Actions.InsertRange(descentIndex,
+                            [
+                                new PathAction { Name = "MoveTo", Position = new Vector3(279.75f, 92f, -173f) },
+                                new PathAction { Name = "MoveTo", Position = landing, Arguments = ["false"] }
+                            ]);
+                        }
+                    }
+                }
 
                 if(MultiboxUtility.Config.MultiBox && MultiboxUtility.Config.SynchronizePath && MultiboxUtility.Config.Host)
                     MultiboxUtility.Server.SendPath();
@@ -977,7 +709,7 @@ public sealed class AutoDuty : IDalamudPlugin
 
     private unsafe void Condition_ConditionChange(ConditionFlag flag, bool value)
     {
-        if (this.Stage == Stage.Stopped) 
+        if (this.Stage == Stage.Stopped)
             return;
 
         if (flag == ConditionFlag.Unconscious)
@@ -999,13 +731,15 @@ public sealed class AutoDuty : IDalamudPlugin
             return;
         }
         //ADLogging.Debug($"{flag} : {value}");
-        if (this.Stage is not (Stage.Dead or Stage.Revived or Stage.Action) && !this.recentlyWatchedCutscene && !Conditions.Instance()->WatchingCutscene && 
+        if (this.Stage is not (Stage.Dead or Stage.Revived or Stage.Action or Stage.Paused or Stage.Condition) && !this.recentlyWatchedCutscene && !Conditions.Instance()->WatchingCutscene &&
             (flag is not (ConditionFlag.WatchingCutscene or ConditionFlag.WatchingCutscene78 or ConditionFlag.OccupiedInCutSceneEvent) and (ConditionFlag.BetweenAreas or ConditionFlag.BetweenAreas51 or ConditionFlag.Jumping61) ||
-             (flag is ConditionFlag.SufferingStatusAffliction63 && PlayerHelper.HasStatus(1268))) && 
+             (flag is ConditionFlag.SufferingStatusAffliction63 && PlayerHelper.HasStatus(1268))) &&
             value && this.States.HasFlag(PluginState.Navigating))
         {
-            ADLogging.Info($"Condition_ConditionChange: Indexer Increase and Change Stage to Condition");
-            this.indexer++;
+            // Temporary jumps and position corrections do not complete a route step.
+            if (flag is ConditionFlag.BetweenAreas or ConditionFlag.BetweenAreas51)
+                this.indexer++;
+            ADLogging.Info($"Condition_ConditionChange: flag={flag}, index={this.indexer}");
             VNavmesh_IPCSubscriber.Path_Stop();
             this.Stage = Stage.Condition;
         }
@@ -1016,945 +750,9 @@ public sealed class AutoDuty : IDalamudPlugin
         }
     }
 
-    public void Run(uint territoryType = 0, int loops = 0, bool startFromZero = true, bool bareMode = false)
-    {
-        if(InDungeon)
-            Configuration.Meta.AutoDutyModeEnum = AutoDutyMode.Looping;
-
-        ADLogging.Debug($"Run: territoryType={territoryType} loops={loops} bareMode={bareMode}");
-
-        if (territoryType > 0 && !this.LevelingEnabled)
-        {
-            if (ContentHelper.DictionaryContent.TryGetValue(territoryType, out Content? content))
-            {
-                this.CurrentTerritoryContent = content;
-            }
-            else
-            {
-                ADLogging.Error($"({territoryType}) is not in our Dictionary as a compatible Duty");
-                return;
-            }
-        }
-
-        if (this.CurrentTerritoryContent == null)
-            return;
-
-        if (loops > 0) 
-            Configuration.Meta.LoopTimes = loops;
-
-        if (bareMode)
-        {
-            this.bareModeSettingsActive |= SettingsActive.BareMode_Active;
-            if (Configuration.Loop.Pre.Enabled)
-                this.bareModeSettingsActive |= SettingsActive.PreLoop_Enabled;
-            if (Configuration.Loop.Between.Enabled) 
-                this.bareModeSettingsActive |= SettingsActive.BetweenLoop_Enabled;
-            if (Configuration.Loop.Termination.Enabled) 
-                this.bareModeSettingsActive |= SettingsActive.TerminationActions_Enabled;
-            Configuration.Loop.Pre.Enabled     = false;
-            Configuration.Loop.Between.Enabled = false;
-            Configuration.Loop.Termination.Enabled = false;
-        }
-
-        ADLogging.Info($"Running AutoDuty in {this.CurrentTerritoryContent.EnglishName}, Looping {Configuration.Meta.LoopTimes} times{(bareMode ? " in BareMode (No Pre, Between or Termination Loop Actions)" : "")}");
-
-        //MainWindow.OpenTab("Mini");
-        if (Configuration.Overlay.Show)
-            //MainWindow.IsOpen = false;
-            this.Overlay.IsOpen = true;
-
-        this.Stage =  Stage.Looping;
-        this.States   |= PluginState.Looping;
-        this.SetGeneralSettings(false);
-        VNavmesh_IPCSubscriber.SetMovementAllowed(true);
-        this.taskManager.Abort();
-        ADLogging.Info($"Running {this.CurrentTerritoryContent.Name} {Configuration.Meta.LoopTimes} Times");
-        if (!InDungeon)
-        {
-            this.currentLoop = 0;
-            bool preEnabled = Configuration.Loop.Pre.Enabled;
-            if (preEnabled)
-                if (Configuration.Meta.AutoDutyModeEnum == AutoDutyMode.Playlist && Plugin.PlaylistCurrentEntry != null)
-                    unsafe
-                    {
-                        if (Plugin.PlaylistCurrentEntry.gearset.HasValue && RaptureGearsetModule.Instance()->IsValidGearset(Plugin.PlaylistCurrentEntry.gearset.Value))
-                        {
-                            this.taskManager.Enqueue(() => RaptureGearsetModule.Instance()->EquipGearset(Plugin.PlaylistCurrentEntry.gearset.Value));
-                            this.taskManager.Enqueue(() => PlayerHelper.IsReadyFull);
-                        }
-                    }
-
-            foreach (LoopActionConfig loopAction in Configuration.Loop.Pre.Actions)
-                if (preEnabled || loopAction.Locked)
-                {
-                    bool queue = false;
-                    loopAction.Run(ref queue);
-                }
-
-            this.taskManager.Enqueue(() => ADLogging.Debug($"Queueing First Run"));
-            this.Queue(this.CurrentTerritoryContent!);
-        }
-
-        this.taskManager.Enqueue(() => ADLogging.Debug($"Done Queueing-WaitDutyStarted, NavIsReady"));
-        this.taskManager.Enqueue(() => Svc.DutyState.IsDutyStarted,          "Run-WaitDutyStarted");
-        this.taskManager.Enqueue(() => VNavmesh_IPCSubscriber.Nav_IsReady, "Run-WaitNavIsReady", new TaskManagerConfiguration(int.MaxValue));
-        this.taskManager.Enqueue(() => ADLogging.Debug($"Start Navigation"));
-        this.taskManager.Enqueue(() => this.StartNavigation(startFromZero), "Run-StartNavigation");
-
-        if (this.currentLoop == 0)
-        {
-            this.currentLoop = 1;
-            if (Configuration.Meta.AutoDutyModeEnum == AutoDutyMode.Playlist)
-            {
-                Configuration.Meta.LoopTimes = Plugin.PlaylistCurrentEntry?.count ?? Configuration.Meta.LoopTimes;
-                Plugin.PlaylistCurrentEntry!.curCount = 0;
-            }
-        }
-    }
-
-    internal void LoopTasks(bool queue = true, bool between = true)
-    {
-        this.taskManager.Enqueue(() => this.CurrentTerritoryContent != null, "Loop-WaitTillTerritory");
-
-        bool multiboxClient = MultiboxUtility.Config is { MultiBox: true, Host: false };
-        if (multiboxClient)
-            queue = true;
-
-        foreach (LoopActionConfig loopAction in Configuration.Loop.Between.Actions)
-            if (between || loopAction.Locked)
-                loopAction.Run(ref queue);
-
-        if (multiboxClient)
-            queue = false;
-
-        if (MultiboxUtility.Config.MultiBox)
-        {
-            if (MultiboxUtility.Config.Host)
-                MultiboxUtility.MultiboxBlockingNextStep = true;
-            else
-                this.taskManager.Enqueue(() => MultiboxUtility.MultiboxBlockingNextStep = true);
-        }
-
-        if (!queue)
-        {
-            this.LoopsCompleteActions();
-            return;
-        }
-        
-        SchedulerHelper.ScheduleAction("LoopContinueTask", () =>
-                                                           {
-                                                               if (Plugin.States is PluginState.None)
-                                                                   return;
-
-                                                               if (Configuration.Meta.AutoDutyModeEnum == AutoDutyMode.Looping && this.LevelingEnabled)
-                                                               {
-                                                                   ADLogging.Info("Leveling Enabled");
-                                                                   Content? duty = LevelingHelper.SelectHighestLevelingRelevantDuty(this.LevelingModeEnum);
-                                                                   if (duty != null)
-                                                                   {
-                                                                       if (this.LevelingModeEnum == LevelingMode.Support && Configuration.Meta.PreferTrustOverSupportLeveling && duty.ClassJobLevelRequired > 70)
-                                                                       {
-                                                                           this.levelingModeEnum           = LevelingMode.Trust_Solo;
-                                                                           Configuration.Meta.dutyModeEnum = DutyMode.Trust;
-
-                                                                           Content? dutyTrust = LevelingHelper.SelectHighestLevelingRelevantDuty(this.LevelingModeEnum);
-
-                                                                           if (duty != dutyTrust)
-                                                                           {
-                                                                               ADLogging.Info("Trust can't run highest support duty");
-
-                                                                               this.levelingModeEnum           = LevelingMode.Support;
-                                                                               Configuration.Meta.dutyModeEnum = DutyMode.Support;
-                                                                           }
-                                                                       }
-
-                                                                       ADLogging.Info($"Next Leveling Duty: {duty.Name} with {Configuration.Meta.dutyModeEnum} {this.levelingModeEnum}");
-                                                                       this.CurrentTerritoryContent = duty;
-                                                                       ContentPathsManager.DictionaryPaths[duty.TerritoryType].SelectPath(out this.currentPath);
-                                                                   }
-                                                                   else
-                                                                   {
-                                                                       this.currentLoop = Configuration.Meta.LoopTimes;
-                                                                       this.LoopsCompleteActions();
-                                                                       return;
-                                                                   }
-                                                               }
-
-                                                               this.taskManager.Enqueue(() => ADLogging.Debug($"Registering New Loop"));
-
-                                                               this.Queue(this.CurrentTerritoryContent!);
-                                                               this.taskManager.Enqueue(() => ADLogging.Debug($"Incrementing LoopCount, Setting Action Var, Wait for CorrectTerritory, PlayerIsValid, DutyStarted, and NavIsReady"));
-                                                               this.taskManager.Enqueue(() =>
-                                                                                        {
-                                                                                            if (Configuration.Meta.AutoDutyModeEnum == AutoDutyMode.Playlist)
-                                                                                            {
-                                                                                                this.currentLoop             = this.PlaylistCurrentEntry?.curCount ?? this.currentLoop + 1;
-                                                                                                Configuration.Meta.LoopTimes = this.PlaylistCurrentEntry?.count    ?? Configuration.Meta.LoopTimes;
-                                                                                            }
-                                                                                            else
-                                                                                            {
-                                                                                                this.currentLoop ++;
-                                                                                            }
-                                                                                        }, "Loop-IncrementCurrentLoop");
-                                                               this.taskManager.Enqueue(() => this.action = $"Looping: {this.CurrentTerritoryContent?.Name} {this.currentLoop} of {Configuration.Meta.LoopTimes}", "Loop-SetAction");
-                                                               this.taskManager.Enqueue(() => Svc.ClientState.TerritoryType == this.CurrentTerritoryContent?.TerritoryType, "Loop-WaitCorrectTerritory",
-                                                                                        new TaskManagerConfiguration(int.MaxValue));
-                                                               this.taskManager.Enqueue(() => PlayerHelper.IsValid,                 "Loop-WaitPlayerValid", new TaskManagerConfiguration(int.MaxValue));
-                                                               this.taskManager.Enqueue(() => Svc.DutyState.IsDutyStarted,          "Loop-WaitDutyStarted", new TaskManagerConfiguration(int.MaxValue));
-                                                               this.taskManager.Enqueue(() => VNavmesh_IPCSubscriber.Nav_IsReady, "Loop-WaitNavReady", new TaskManagerConfiguration(int.MaxValue));
-                                                               this.taskManager.Enqueue(() => ADLogging.Debug($"StartNavigation"));
-                                                               this.taskManager.Enqueue(() => this.StartNavigation(true), "Loop-StartNavigation");
-                                                           }, () => !MultiboxUtility.MultiboxBlockingNextStep);
-    }
-
-    private void LoopsCompleteActions()
-    {
-        this.SetGeneralSettings(false);
-
-        this.taskManager.Enqueue(() => PlayerHelper.IsReadyFull);
-
-        bool terminationEnabled = Configuration.Loop.Termination.Enabled;
-
-
-        foreach (LoopActionConfig loopAction in Configuration.Loop.Termination.Actions)
-            if (terminationEnabled || loopAction.Locked)
-            {
-                bool queue = false;
-                loopAction.Run(ref queue);
-            }
-
-        if (terminationEnabled)
-            switch (Configuration.Loop.Termination.TerminationMethodEnum)
-            {
-                case TerminationMode.Kill_PC:
-                {
-                    this.taskManager.Enqueue(() => ADLogging.Debug($"Killing PC"));
-                    if (!Configuration.Loop.Termination.TerminationKeepActive)
-                    {
-                        Configuration.Loop.Termination.TerminationMethodEnum = TerminationMode.Do_Nothing;
-                        ConfigurationProfileV2.Save();
-                    }
-
-                    this.taskManager.Enqueue(() =>
-                                             {
-                                                 if (OperatingSystem.IsWindows())
-                                                 {
-                                                     ProcessStartInfo startinfo = new("shutdown.exe", "-s -t 20");
-                                                     Process.Start(startinfo);
-                                                 }
-                                                 else if (OperatingSystem.IsLinux())
-                                                 {
-                                                     //Educated guess
-                                                     ProcessStartInfo startinfo = new("shutdown", "-t 20");
-                                                     Process.Start(startinfo);
-                                                 }
-                                                 else if (OperatingSystem.IsMacOS())
-                                                 {
-                                                     //hell if I know
-                                                 }
-                                             }, "Enqueuing SystemShutdown");
-                    this.taskManager.Enqueue(() => Chat.ExecuteCommand($"/xlkill"), "Killing the game");
-                    break;
-                }
-                case TerminationMode.Kill_Client:
-                {
-                    this.taskManager.Enqueue(() => ADLogging.Debug($"Killing Client"));
-                    if (!Configuration.Loop.Termination.TerminationKeepActive)
-                    {
-                        Configuration.Loop.Termination.TerminationMethodEnum = TerminationMode.Do_Nothing;
-                        ConfigurationProfileV2.Save();
-                    }
-
-                    this.taskManager.Enqueue(() => Chat.ExecuteCommand($"/xlkill"), "Killing the game");
-                    break;
-                }
-                case TerminationMode.Logout:
-                {
-                    this.taskManager.Enqueue(() => ADLogging.Debug($"Logging Out"));
-                    if (!Configuration.Loop.Termination.TerminationKeepActive)
-                    {
-                        Configuration.Loop.Termination.TerminationMethodEnum = TerminationMode.Do_Nothing;
-                        ConfigurationProfileV2.Save();
-                    }
-
-                    this.taskManager.Enqueue(() => PlayerHelper.IsReady);
-                    this.taskManager.EnqueueDelay(2000);
-                    this.taskManager.Enqueue(() => Chat.ExecuteCommand($"/logout"));
-                    this.taskManager.Enqueue(() => AddonHelper.ClickSelectYesno());
-                    break;
-                }
-                case TerminationMode.Start_AR_Multi_Mode:
-                    this.taskManager.Enqueue(() => ADLogging.Debug($"Starting AR Multi Mode"));
-                    this.taskManager.Enqueue(() => Chat.ExecuteCommand($"/ays multi e"));
-                    break;
-                case TerminationMode.Start_AR_Night_Mode:
-                    this.taskManager.Enqueue(() => ADLogging.Debug($"Starting AR Night Mode"));
-                    this.taskManager.Enqueue(() => Chat.ExecuteCommand($"/ays night e"));
-                    break;
-                case TerminationMode.Do_Nothing:
-                default:
-                    break;
-            }
-
-        ADLogging.Debug($"Removing Looping, Setting CurrentLoop to 0, and Setting Stage to Stopped");
-
-        this.States   &= ~PluginState.Looping;
-        this.currentLoop =  0;
-        this.taskManager.Enqueue(() => SchedulerHelper.ScheduleAction("SetStageStopped", () => this.Stage = Stage.Stopped, 1));
-    }
-
-    private void Queue(Content content)
-    {
-        ADLogging.Debug($"Queueing duty: {content.Name} with mode {Configuration.Meta.DutyModeEnum}");
-        if (Configuration.Meta.DutyModeEnum == DutyMode.Variant)
-        {
-            this.variantManager.RegisterVariantDuty(content);
-        }
-        else if (Configuration.Meta.DutyModeEnum.EqualsAny(DutyMode.Regular, DutyMode.Trial, DutyMode.Raid, DutyMode.Support, DutyMode.Trust, DutyMode.NoviceHall))
-        {
-            this.taskManager.Enqueue(() => QueueHelper.Invoke(content, Configuration.Meta.DutyModeEnum), "Queue-Invoke");
-            this.taskManager.EnqueueDelay(50);
-            this.taskManager.Enqueue(() => QueueHelper.State != ActionState.Running, "Queue-WaitQueueComplete", new TaskManagerConfiguration(int.MaxValue));
-        }
-        else if (Configuration.Meta.DutyModeEnum == DutyMode.Squadron)
-        {
-            this.taskManager.Enqueue(() => GotoBarracksHelper.Invoke(), "Queue-GotoBarracksInvoke");
-            this.taskManager.EnqueueDelay(50);
-            this.taskManager.Enqueue(() => GotoBarracksHelper.State != ActionState.Running && GotoInnHelper.State != ActionState.Running, "Queue-WaitGotoComplete", new TaskManagerConfiguration(int.MaxValue));
-            this.squadronManager.RegisterSquadron(content);
-        }
-        else if (Configuration.Meta.DutyModeEnum == DutyMode.Crucible)
-        {
-            this.taskManager.Enqueue(CrucibleManager.GotoLauda, "Queue-GotoLaudaInvoke");
-            this.taskManager.EnqueueDelay(50);
-            this.taskManager.Enqueue(() => GotoHelper.State != ActionState.Running, "Queue-WaitGotoComplete", new TaskManagerConfiguration(int.MaxValue));
-            this.crucibleManager.RegisterCrucible(content);
-        }
-
-        this.taskManager.Enqueue(() => !PlayerHelper.IsValid, "Queue-WaitNotValid");
-        this.taskManager.Enqueue(() => PlayerHelper.IsValid,  "Queue-WaitValid", new TaskManagerConfiguration(int.MaxValue));
-    }
-
-    private void StageReadingPath()
-    {
-        if (!PlayerHelper.IsValid || !EzThrottler.Check("PathFindFailure") || this.indexer == -1 || this.indexer >= this.Actions.Count)
-            return;
-
-        this.action = $"{(this.Actions.Count >= this.indexer ? Plugin.Actions[this.indexer].ToCustomString() : "")}";
-
-        this.pathAction = this.Actions[this.indexer];
-
-        if (MultiboxUtility.MultiboxBlockingNextStep)
-        {
-            if (PartyHelper.PartyInCombat() && (Plugin.DutyData?.StopForCombat ?? true))
-            {
-                if (Configuration is { DutyConfig: { AutoManageRotationPluginState: true, UsingAlternativeRotationPlugin: false } })
-                    this.SetRotationPluginSettings(true);
-                VNavmesh_IPCSubscriber.Path_Stop();
-
-                if (this.pathAction.Name.Equals("Boss") && this.pathAction.Position != Vector3.Zero && ObjectHelper.BelowDistanceToPlayer(this.pathAction.Position, 50, 10))
-                {
-                    if (ObjectHelper.GetBossObject(25) != null)
-                    {
-                        if (MultiboxUtility.Config.Host)
-                            MultiboxUtility.MultiboxBlockingNextStep = false;
-                        this.Stage = Stage.Action;
-                        return;
-                    }
-                }
-                this.Stage = Stage.Waiting_For_Combat;
-            }
-            return;
-        }
-
-        if (!PlayerHelper.IsReady                          &&
-            !Svc.Condition[ConditionFlag.CarryingItem]     &&
-            !Svc.Condition[ConditionFlag.CarryingObject]   &&
-            this.pathAction.Name is not ("SelectString" or "SelectYesno" or "SelectJournalResult"))
-            return;
-
-        ADLogging.Debug($"Starting Action {this.pathAction.ToCustomString()}");
-
-        bool unsync = QueueHelper.ShouldBeUnSynced();
-
-        if (this.pathAction.Tag.HasFlag(ActionTag.Unsynced) && !unsync)
-        {
-            ADLogging.Debug($"Skipping path entry {this.Actions[this.indexer].Name} because we are synced");
-            this.indexer++;
-            return;
-        }
-
-        if (this.pathAction.Tag.HasFlag(ActionTag.W2W) && !Configuration.DutyConfig.IsW2W(unsync: unsync))
-        {
-            ADLogging.Debug($"Skipping path entry {this.Actions[this.indexer].Name} because we are not W2W-ing");
-            this.indexer++;
-            return;
-        }
-
-        if (this.pathAction.Tag.HasFlag(ActionTag.Synced) && unsync)
-        {
-            ADLogging.Debug($"Skipping path entry {this.Actions[this.indexer].Name} because we are unsynced");
-            this.indexer++;
-            return;
-        }
-
-        if (this.pathAction.Tag.HasFlag(ActionTag.Comment))
-        {
-            ADLogging.Debug($"Skipping path entry {this.Actions[this.indexer].Name} because it is a comment");
-            this.indexer++;
-            return;
-        }
-
-        if (this.pathAction.Tag.HasFlag(ActionTag.Revival))
-        {
-            ADLogging.Debug($"Skipping path entry {this.Actions[this.indexer].Name} because it is a Revival Tag");
-            this.indexer++;
-            return;
-        }
-
-        if ((this.skipTreasureCoffer || !Configuration.DutyConfig.LootTreasure || Configuration.DutyConfig.LootBossTreasureOnly) && this.pathAction.Tag.HasFlag(ActionTag.Treasure))
-        {
-            ADLogging.Debug($"Skipping path entry {this.Actions[this.indexer].Name} because we are either in revival mode, LootTreasure is off or BossOnly");
-            this.indexer++;
-            return;
-        }
-
-        if (this.pathAction.Conditions.Any(pac => !pac.IsFulfilled()))
-        {
-            ADLogging.Debug($"Skipping path entry {this.pathAction.Name} because one of the conditions is not fulfilled");
-            this.indexer++;
-            return;
-        }
-
-        this.DutyData?.StayCloseToTank = !(this.pathAction.Name.Equals("Boss") || this.pathAction.Flags.HasFlag(PathActionFlags.NoPartyCoherency));
-
-        if(MultiboxUtility.Config.Host)
-            MultiboxUtility.MultiboxBlockingNextStep = false;
-
-        if (this.pathAction.Position == Vector3.Zero)
-        {
-            this.Stage = Stage.Action;
-            return;
-        }
-
-        if (VNavmesh_IPCSubscriber.SimpleMove_PathfindInProgress || VNavmesh_IPCSubscriber.Path_IsRunning)
-            VNavmesh_IPCSubscriber.Path_Stop();
-
-        Chat.ExecuteCommand("/automove off");
-        VNavmesh_IPCSubscriber.Path_SetTolerance(0.25f);
-        if (this.pathAction is { Name: "MoveTo", Arguments.Count: > 0 } && bool.TryParse(this.pathAction.Arguments[0], out bool useMesh) && !useMesh)
-            VNavmesh_IPCSubscriber.Path_MoveTo([this.pathAction.Position], false);
-        else
-            VNavmesh_IPCSubscriber.SimpleMove_PathfindAndMoveTo(this.pathAction.Position, false);
-
-        this.Stage = Stage.Moving;
-    }
-
-    private void StageMoving()
-    {
-        if (!PlayerHelper.IsValid || this.indexer == -1 || this.indexer >= this.Actions.Count)
-            return;
-
-        this.action = $"{Plugin.Actions[this.indexer].ToCustomString()}";
-
-        if (EzThrottler.Throttle("BossChecker", 25) && this.pathAction.Name.Equals("Boss") && this.pathAction.Position != Vector3.Zero && ObjectHelper.BelowDistanceToPlayer(this.pathAction.Position, 50, 10))
-        {
-            if (ObjectHelper.GetBossObject(25) != null)
-            {
-                VNavmesh_IPCSubscriber.Path_Stop();
-                this.Stage = Stage.Action;
-                return;
-            }
-        }
-
-        if (PartyHelper.PartyInCombat() && (Plugin.DutyData?.StopForCombat ?? true))
-        {
-            if (Configuration is { DutyConfig: { AutoManageRotationPluginState: true, UsingAlternativeRotationPlugin: false } })
-                this.SetRotationPluginSettings(true);
-            VNavmesh_IPCSubscriber.Path_Stop();
-            this.Stage = Stage.Waiting_For_Combat;
-            return;
-        }
-
-        unsafe
-        {
-            if (ActionManager.Instance()->CastActionId == 6)
-                return;
-
-            if (!PlayerHelper.IsCasting && StuckHelper.IsStuck(out byte stuckCount))
-            {
-                VNavmesh_IPCSubscriber.Path_Stop();
-                if (Configuration.DutyConfig.Stuck.StuckReturn && stuckCount >= Configuration.DutyConfig.Stuck.StuckReturnX)
-                {
-                    ADLogging.Debug($"Using Stuck Return Action");
-                    if (ActionManager.Instance()->GetActionStatus(ActionType.Action, 6) == 0)
-                    {
-                        BossMod_IPCSubscriber.SetMovement(false);
-                        this.SetRotationPluginSettings(false, false, true);
-                        ActionManager.Instance()->UseAction(ActionType.Action, 6); // Chat.ExecuteCommand("/return");
-                        SchedulerHelper.ScheduleAction("StuckHelperReturnInsurance", () =>
-                                                                                     {
-                                                                                         VNavmesh_IPCSubscriber.Path_Stop();
-                                                                                         ActionManager.Instance()->UseAction(ActionType.Action, 6); //Chat.ExecuteCommand("/return");
-                                                                                     }, () => ActionManager.Instance()->CastActionId != 6 && 
-                                                                                              ActionManager.Instance()->GetActionStatus(ActionType.Action, 6) == 0 && PlayerHelper.IsReady, false);
-
-                        SchedulerHelper.ScheduleAction("StuckHelperReturn", () =>
-                                                                            {
-                                                                                VNavmesh_IPCSubscriber.Path_Stop();
-                                                                                Plugin.Stage           = Stage.Revived;
-                                                                                DeathHelper.DeathState = PlayerLifeState.Revived;
-
-                                                                                SchedulerHelper.ScheduleAction("StuckHelperUnschedule", () => SchedulerHelper.DescheduleAction("StuckHelperReturnInsurance"),
-                                                                                                               () => DeathHelper.DeathState == PlayerLifeState.Alive);
-                                                                            }, () => ActionManager.Instance()->CastActionId != 6 && PlayerHelper.IsReady);
-                        return;
-                    }
-                    else
-                    {
-                        ADLogging.Debug("Return action not available");
-                    }
-                }
-                else if (Configuration.DutyConfig.Stuck.RebuildNavmeshOnStuck && stuckCount >= Configuration.DutyConfig.Stuck.RebuildNavmeshAfterStuckXTimes)
-                {
-                    VNavmesh_IPCSubscriber.GetNav_Rebuild();
-                }
-
-                this.Stage = Stage.Idle;
-                this.Stage = Stage.Reading_Path;
-                return;
-            }
-        }
-
-        if (((!VNavmesh_IPCSubscriber.SimpleMove_PathfindInProgress && VNavmesh_IPCSubscriber.Path_NumWaypoints == 0) ||
-             (!this.pathAction.Name.IsNullOrEmpty() && this.pathAction.Position != Vector3.Zero && ObjectHelper.GetDistanceToPlayer(this.pathAction.Position) <= (this.pathAction.Name.EqualsIgnoreCase("Interactable") ? 2f : 0.25f))) &&
-            EzThrottler.Throttle("AdvanceStep" + this.indexer, 100))
-        {
-            if (this.pathAction.Name.IsNullOrEmpty() || this.pathAction.Name.Equals("MoveTo") || this.pathAction.Name.Equals("TreasureCoffer") || this.pathAction.Name.Equals("Revival"))
-            {
-                this.Stage = Stage.Reading_Path;
-                if (this.pathAction.ConditionsUntil.Count == 0 || this.pathAction.ConditionsUntil.All(c => c.IsFulfilled()))
-                    this.indexer++;
-            }
-            else
-            {
-                VNavmesh_IPCSubscriber.Path_Stop();
-                this.Stage = Stage.Action;
-            }
-
-            return;
-        }
-    }
-
-    private void StageAction()
-    {
-        if (this.indexer == -1 || this.indexer >= this.Actions.Count)
-            return;
-        
-        if (Configuration is { DutyConfig: { AutoManageRotationPluginState: true, UsingAlternativeRotationPlugin: false } } && !Svc.Condition[ConditionFlag.OccupiedInCutSceneEvent])
-            this.SetRotationPluginSettings(true);
-        
-        if (!this.taskManager.IsBusy && EzThrottler.Throttle("AdvanceStep" + this.indexer, 100))
-        {
-            this.Stage = Stage.Reading_Path;
-
-            PathAction? curAction = this.indexer < this.Actions.Count ? this.Actions[this.indexer] : null;
-
-            if (curAction == null || (curAction.ConditionsUntil.Count == 0 || curAction.ConditionsUntil.All(c => c.IsFulfilled())))
-                this.indexer++;
-        }
-    }
-
-    private void StageWaitingForCombat()
-    {
-        if (!EzThrottler.Throttle("CombatCheck", 250) || !PlayerHelper.IsReady || this.indexer == -1 || this.indexer >= this.Actions.Count || this.pathAction == null)
-            return;
-
-        this.action = $"Waiting For Combat";
-
-        
-        if (ReflectionHelper.Avarice_Reflection.PositionalChanged(out Positional positional))
-            BossMod_IPCSubscriber.SetPositional(positional);
-
-        if (this.pathAction.Name.Equals("Boss") && this.pathAction.Position != Vector3.Zero && ObjectHelper.GetDistanceToPlayer(this.pathAction.Position) < 50)
-        {
-            if (ObjectHelper.GetBossObject(25) != null)
-            {
-                VNavmesh_IPCSubscriber.Path_Stop();
-                this.Stage = Stage.Action;
-                return;
-            }
-        }
-
-        if (PartyHelper.PartyInCombat())
-        {
-            if (Plugin.pathAction?.Name != "Boss")
-            {
-                unsafe
-                {
-                    IBattleChara?[] inCombatEnemies = [.. EnemyListNumberArray.Instance()->Enemies.ToArray().Where(x => x.MaxHPPercent > 0).
-                                                                                                   Select(x => Svc.Objects.FirstOrDefault(y => y.EntityId == x.EntityId) as IBattleChara)];
-
-                    if (inCombatEnemies.Length > 0 && inCombatEnemies.All(x =>
-                                                                              x != null               &&
-                                                                              !ObjectHelper.IsBoss(x) &&
-                                                                              (ObjectHelper.GetDistanceToPlayer(x) > 25 ||
-                                                                               !x.IsTargetable)))
-                    {
-                        if (EzThrottler.Throttle("CombatRangeCheck", 500))
-                            foreach (IBattleChara? enemy in inCombatEnemies)
-                            {
-                                Vector3? vector3 = VNavmesh_IPCSubscriber.Query_Mesh_PointOnFloor(enemy!.Position, false, 5f);
-                                if (vector3.HasValue)
-                                {
-                                    VNavmesh_IPCSubscriber.SimpleMove_PathfindAndMoveTo(vector3.Value, false);
-                                    return;
-                                }
-                            }
-                        else
-                            return;
-                    }
-                    else
-                    {
-                        VNavmesh_IPCSubscriber.Path_Stop();
-                    }
-                }
-            }
-
-            if (Svc.Targets.Target == null)
-            {
-                //find and target closest attackable npc, if we are not targeting
-                IGameObject? gos = ObjectHelper.GetObjectsByObjectKind(ObjectKind.BattleNpc)?.FirstOrDefault(o => o.GetNameplateKind() is NameplateKind.HostileEngagedSelfUndamaged or NameplateKind.HostileEngagedSelfDamaged && ObjectHelper.GetBattleDistanceToPlayer(o) <= 75);
-
-                if (gos != null)
-                    Svc.Targets.Target = gos;
-            }
-            if (Configuration.DutyConfig.AutoManageBossModAISettings)
-            {
-                if (Svc.Targets.Target != null)
-                {
-                    int enemyCount = ObjectFunctions.GetAttackableEnemyCountAroundPoint(Svc.Targets.Target.Position, 15);
-
-                    if (!VNavmesh_IPCSubscriber.SimpleMove_PathfindInProgress && VNavmesh_IPCSubscriber.Path_IsRunning)
-                        VNavmesh_IPCSubscriber.Path_Stop();
-
-                    if (enemyCount > 2)
-                    {
-                        ADLogging.Debug($"Changing MaxDistanceToTarget to {Configuration.DutyConfig.BossMod.MaxDistanceToTargetAoEFloat}, because enemy count = {enemyCount}");
-                        BossMod_IPCSubscriber.SetRange(Configuration.DutyConfig.BossMod.MaxDistanceToTargetAoEFloat);
-                    }
-                    else
-                    {
-                        ADLogging.Debug($"Changing MaxDistanceToTarget to {Configuration.DutyConfig.BossMod.MaxDistanceToTargetFloat}, because enemy count = {enemyCount}");
-                        BossMod_IPCSubscriber.SetRange(Configuration.DutyConfig.BossMod.MaxDistanceToTargetFloat);
-                    }
-                }
-            }
-            else if (!VNavmesh_IPCSubscriber.SimpleMove_PathfindInProgress && VNavmesh_IPCSubscriber.Path_IsRunning)
-            {
-                VNavmesh_IPCSubscriber.Path_Stop();
-            }
-        }
-        else if (!PartyHelper.PartyInCombat() && !VNavmesh_IPCSubscriber.SimpleMove_PathfindInProgress)
-        {
-            BossMod_IPCSubscriber.SetRange(Configuration.DutyConfig.BossMod.MaxDistanceToTargetFloat);
-
-            VNavmesh_IPCSubscriber.Path_Stop();
-            this.Stage = Stage.Reading_Path;
-        }
-    }
-
-    public void StartNavigation(bool startFromZero = true)
-    {
-        ADLogging.Debug($"StartNavigation: startFromZero={startFromZero}");
-        if (ContentHelper.DictionaryContent.TryGetValue(Svc.ClientState.TerritoryType, out Content? content))
-        {
-            this.CurrentTerritoryContent = content;
-            this.pathFile                = $"{Plugin.pathsDirectory.FullName}/({Svc.ClientState.TerritoryType}) {content.EnglishName?.Replace(":", "")}.json";
-            this.LoadPath();
-
-            if (false && content.DutyModes != DutyMode.None)
-            {
-                ADLogging.Info("Identifying duty mode");
-                if (PartyHelper.PartyMember2?.ObjectKind == ObjectKind.BattleNpc)
-                    unsafe
-                    {
-                        Span<FFXIVClientStructs.FFXIV.Client.Game.UI.Buddy.BuddyMember> span = new(UIState.Instance()->Buddy.DutyHelperInfo.DutyHelpers, 7);
-
-                         if (span[0].Synced == 0)
-                         {
-                             Configuration.Meta.dutyModeEnum = content.DutyModes.HasFlag(DutyMode.Squadron) ?
-                                                              DutyMode.Squadron : DutyMode.Trust;
-                         }
-                         else
-                         {
-                             Configuration.Meta.dutyModeEnum = DutyMode.Support;
-                         }
-                    }
-                else
-                    Configuration.Meta.dutyModeEnum = content.DutyModes.GetFlags().FirstOrDefault(dm => dm is not (DutyMode.None or DutyMode.Squadron or DutyMode.Support or DutyMode.Trust));
-
-                int level = Player.Level;
-                Configuration.Meta.Unsynced = level == PlayerHelper.GetCurrentLevelFromSheet() && level - content.ClassJobLevelRequired > 3;
-                ADLogging.Info("DUTYMODE: " + Configuration.Meta.dutyModeEnum + " out of " + content.DutyModes + " - " + string.Join("|",content.DutyModes.GetFlags().Select(dm => dm.ToString())));
-            }
-        }
-        else
-        {
-            this.CurrentTerritoryContent = null;
-            this.pathFile                = "";
-            MainWindow.ShowPopup("Error", "Unable to load content for Territory");
-            return;
-        }
-        //MainWindow.OpenTab("Mini");
-        if (Configuration.Overlay.Show)
-            //MainWindow.IsOpen = false;
-            this.Overlay.IsOpen = true;
-
-        this.mainListClicked =  false;
-        this.Stage           =  Stage.Reading_Path;
-        this.States          |= PluginState.Navigating;
-
-        this.DutyData = new DutyDataTemporary();
-
-        if (Configuration.DutyConfig.AutoManageVnavAlignCamera && !VNavmesh_IPCSubscriber.Path_GetAlignCamera)
-            VNavmesh_IPCSubscriber.Path_SetAlignCamera(true);
-
-        if (Configuration is { DutyConfig: { AutoManageBossModAISettings: true, BossMod.UpdatePresetsAutomatically: true }})
-        {
-            BossMod_IPCSubscriber.RefreshPreset("AutoDuty",         Resources.AutoDutyPreset);
-            BossMod_IPCSubscriber.RefreshPreset("AutoDuty Passive", Resources.AutoDutyPassivePreset);
-        }
-
-        if (Configuration.DutyConfig.AutoManageBossModAISettings) 
-            SetBMSettings();
-        if (Configuration is { DutyConfig: { AutoManageRotationPluginState: true, UsingAlternativeRotationPlugin: false } }) 
-            this.SetRotationPluginSettings(true);
-
-        if (Configuration.DutyConfig.LootTreasure)
-        {
-            if (PandorasBox_IPCSubscriber.IsEnabled)
-                PandorasBox_IPCSubscriber.SetFeatureEnabled("Automatically Open Chests", Configuration.DutyConfig.LootMethodEnum is LootMethod.Pandora or LootMethod.All);
-            this.lootTreasure = Configuration.DutyConfig.LootMethodEnum is LootMethod.AutoDuty or LootMethod.All;
-        }
-        else
-        {
-            if (PandorasBox_IPCSubscriber.IsEnabled)
-                PandorasBox_IPCSubscriber.SetFeatureEnabled("Automatically Open Chests", false);
-            this.lootTreasure = false;
-        }
-        ADLogging.Info("Starting Navigation");
-        if (startFromZero) 
-            this.indexer = 0;
-    }
-
-    private void DoneNavigating()
-    {
-        this.States &= ~PluginState.Navigating;
-        this.CheckFinishing();
-    }
-
-    private void CheckFinishing()
-    {
-        //we finished lets exit the duty or stop
-        if ((Configuration.DutyConfig.AutoExitDuty || this.currentLoop < Configuration.Meta.LoopTimes))
-        {
-            if (!this.Stage.EqualsAny(Stage.Stopped, Stage.Paused) &&
-                (!Configuration.DutyConfig.OnlyExitWhenDutyDone || this.dutyState == DutyState.DutyComplete) &&
-                !this.States.HasFlag(PluginState.Navigating))
-            {
-                if (ExitDutyHelper.State != ActionState.Running)
-                    this.ExitDuty();
-                if (Configuration is { DutyConfig: { AutoManageRotationPluginState: true, UsingAlternativeRotationPlugin: false } })
-                    this.SetRotationPluginSettings(false);
-                if (Configuration.DutyConfig.AutoManageBossModAISettings)
-                    BossMod_IPCSubscriber.DisablePresets();
-            }
-        }
-        else
-        {
-            this.Stage = Stage.Stopped;
-        }
-    }
-
-    private void GetGeneralSettings()
-    {
-        /*
-        if (Configuration.AutoManageVnavAlignCamera && VNavmesh_IPCSubscriber.IsEnabled && VNavmesh_IPCSubscriber.Path_GetAlignCamera())
-            _settingsActive |= SettingsActive.Vnav_Align_Camera_Off;
-        */
-        if (YesAlready_IPCSubscriber.IsEnabled && YesAlready_IPCSubscriber.IsPluginEnabled) 
-            this.settingsActive |= SettingsActive.YesAlready;
-
-        if (PandorasBox_IPCSubscriber.IsEnabled && (PandorasBox_IPCSubscriber.GetFeatureEnabled("Auto-interact with Objects in Instances") ?? false))
-            this.settingsActive |= SettingsActive.Pandora_Interact_Objects;
-
-        ADLogging.Debug($"General Settings Active: {this.settingsActive}");
-    }
-
-    internal void SetGeneralSettings(bool on)
-    {
-        if (on && ConfigurationMain.Instance.multibox.MultiBox)
-            return;
-
-        if (!on)
-            this.GetGeneralSettings();
-
-        if (Configuration.DutyConfig.AutoManageVnavAlignCamera && this.settingsActive.HasFlag(SettingsActive.Vnav_Align_Camera_Off))
-        {
-            ADLogging.Debug($"Setting VnavAlignCamera: {on}");
-            VNavmesh_IPCSubscriber.Path_SetAlignCamera(on);
-        }
-        if (PandorasBox_IPCSubscriber.IsEnabled && this.settingsActive.HasFlag(SettingsActive.Pandora_Interact_Objects))
-        {
-            ADLogging.Debug($"Setting PandorasBos Auto-interact with Objects in Instances: {on}");
-            PandorasBox_IPCSubscriber.SetFeatureEnabled("Auto-interact with Objects in Instances", on);
-        }
-        if (YesAlready_IPCSubscriber.IsEnabled && this.settingsActive.HasFlag(SettingsActive.YesAlready))
-        {
-            ADLogging.Debug($"Setting YesAlready Enabled: {on}");
-            YesAlready_IPCSubscriber.SetState(on);
-        }
-
-        BossMod_IPCSubscriber.SetBasicSettings(on);
-    }
-
-    internal void SetRotationPluginSettings(bool on, bool ignoreConfig = false, bool ignoreTimer = false)
-    {
-        // Only try to set the rotation state every few seconds
-        if (on && (DateTime.Now - this.lastRotationSetTime).TotalSeconds < 5 && !ignoreTimer)
-            return;
-        
-        if(on) 
-            this.lastRotationSetTime = DateTime.Now;
-
-        if (!ignoreConfig && !Configuration.DutyConfig.AutoManageRotationPluginState)
-            return;
-
-        bool? EnableWrath(bool active)
-        {
-            if (Wrath_IPCSubscriber.IsEnabled)
-            {
-                bool wrathRotationReady = true;
-                if (active)
-                    wrathRotationReady = Wrath_IPCSubscriber.IsCurrentJobAutoRotationReady ||
-                                         Configuration.DutyConfig.Wrath.AutoSetupJobs && Wrath_IPCSubscriber.SetJobAutoReady();
-
-                if (!active || wrathRotationReady)
-                {
-                    ADLogging.Debug("Wrath rotation:" + active);
-                    Wrath_IPCSubscriber.SetAutoMode(active);
-
-                    return true;
-                }
-                return false;
-            }
-            return null;
-        }
-
-        bool? EnableRSR(bool active)
-        {
-            if (RSR_IPCSubscriber.IsEnabled)
-            {
-                ADLogging.Debug("RSR: " + active);
-                if (active)
-                    RSR_IPCSubscriber.RotationAuto();
-                else
-                    RSR_IPCSubscriber.RotationStop();
-                return true;
-            }
-            return null;
-        }
-
-        bool? EnableBM(bool active, bool rotation)
-        {
-            if (BossMod_IPCSubscriber.IsEnabled)
-            {
-                if (active)
-                {
-                    BossMod_IPCSubscriber.SetRange(Configuration.DutyConfig.BossMod.MaxDistanceToTargetFloat);
-                    if (rotation)
-                        BossMod_IPCSubscriber.SetPreset("AutoDuty", Resources.AutoDutyPreset);
-                    else if (Configuration.DutyConfig.AutoManageBossModAISettings)
-                        BossMod_IPCSubscriber.SetPreset("AutoDuty Passive", Resources.AutoDutyPassivePreset);
-                    return true;
-                }
-                else if (!rotation || Configuration.DutyConfig.AutoManageBossModAISettings)
-                {
-                    BossMod_IPCSubscriber.DisablePresets();
-                    return true;
-                }
-                return false;
-            }
-            return null;
-        }
-
-        bool act = on;
-
-        bool  wrathEnabled = Configuration is { DutyConfig.RotationPlugin: RotationPlugin.WrathCombo or RotationPlugin.All, Meta.DutyModeEnum: not DutyMode.NoviceHall };
-        bool? wrath        = EnableWrath(on && wrathEnabled);
-        if (on && wrathEnabled && wrath.HasValue)
-            act = !wrath.Value;
-        
-        bool  rsrEnabled = Configuration is { DutyConfig.RotationPlugin: RotationPlugin.RotationSolverReborn or RotationPlugin.All, Meta.DutyModeEnum: not DutyMode.NoviceHall };
-        bool? rsr        = EnableRSR(act && on && rsrEnabled);
-        if (on && rsrEnabled && rsr.HasValue) 
-            act = !rsr.Value;
-
-        EnableBM(on, act && (Configuration.DutyConfig.RotationPlugin is RotationPlugin.BossMod or RotationPlugin.All || Configuration.Meta.DutyModeEnum is DutyMode.NoviceHall));
-    }
-
-    internal static void SetBMSettings(bool defaults = false)
-    {
-        ADLogging.Debug("Setting BossMod settings");
-
-        BMRoleChecks();
-
-        if (defaults)
-        {
-            Configuration.DutyConfig.BossMod.MaxDistanceToTargetRoleBased = true;
-            Configuration.DutyConfig.BossMod.PositionalRoleBased          = true;
-            Configuration.DutyConfig.BossMod.PositionalAvarice            = true;
-        }
-
-        BossMod_IPCSubscriber.SetMovement(true);
-        BossMod_IPCSubscriber.SetRange(Configuration.DutyConfig.BossMod.MaxDistanceToTargetFloat);
-    }
-
-    internal static void BMRoleChecks()
-    {
-        //RoleBased Positional
-        if (PlayerHelper.IsValid && Configuration.DutyConfig.BossMod.PositionalRoleBased && Configuration.DutyConfig.BossMod.PositionalEnum != (Player.ClassJob.Value.GetJobRole() == JobRole.Melee ? Positional.Rear : Positional.Any))
-        { 
-            Configuration.DutyConfig.BossMod.PositionalEnum = (Player.ClassJob.Value.GetJobRole() == JobRole.Melee ? Positional.Rear : Positional.Any); 
-            ConfigurationProfileV2.Save();
-        }
-
-        ClassJob classJob = Player.ClassJob.Value;
-
-        //RoleBased MaxDistanceToTarget
-        float maxDistanceToTarget = (classJob.GetJobRole() is JobRole.Melee or JobRole.Tank ? 
-                                         Configuration.DutyConfig.BossMod.MaxDistanceToTargetRoleMelee : Configuration.DutyConfig.BossMod.MaxDistanceToTargetRoleRanged);
-        if (PlayerHelper.IsValid && Configuration.DutyConfig.BossMod.MaxDistanceToTargetRoleBased && Math.Abs(Configuration.DutyConfig.BossMod.MaxDistanceToTargetFloat - maxDistanceToTarget) > 0.01f)
-        {
-            Configuration.DutyConfig.BossMod.MaxDistanceToTargetFloat = maxDistanceToTarget;
-            ConfigurationProfileV2.Save();
-        }
-
-        //RoleBased MaxDistanceToTargetAoE
-
-        float maxDistanceToTargetAoE = (classJob.GetJobRole() is JobRole.Melee or JobRole.Tank or JobRole.Ranged_Physical || (classJob.GetJobRole() == JobRole.Healer && classJob.RowId != (uint) Job.AST) ?
-                                            Configuration.DutyConfig.BossMod.MaxDistanceToTargetRoleMelee : Configuration.DutyConfig.BossMod.MaxDistanceToTargetRoleRanged);
-        if (PlayerHelper.IsValid && Configuration.DutyConfig.BossMod.MaxDistanceToTargetRoleBased && Math.Abs(Configuration.DutyConfig.BossMod.MaxDistanceToTargetAoEFloat - maxDistanceToTargetAoE) > 0.01f)
-        {
-            Configuration.DutyConfig.BossMod.MaxDistanceToTargetAoEFloat = maxDistanceToTargetAoE;
-            ConfigurationProfileV2.Save();
-        }
-    }
-
     private unsafe void ActionInvoke()
     {
-        if (this.pathAction == null) 
+        if (this.pathAction == null)
             return;
 
         if (!this.taskManager.IsBusy && !this.pathAction.Name.IsNullOrEmpty())
@@ -2027,7 +825,7 @@ public sealed class AutoDuty : IDalamudPlugin
         if (!Player.Available)
             return;
 
-        if (!InDungeon && this.CurrentTerritoryContent != null) 
+        if (!InDungeon && this.CurrentTerritoryContent != null)
             this.GetJobAndLevelingCheck();
 
         if (!PlayerHelper.IsValid || !BossMod_IPCSubscriber.IsEnabled || !VNavmesh_IPCSubscriber.IsEnabled)
@@ -2169,15 +967,15 @@ public sealed class AutoDuty : IDalamudPlugin
 
         this.DutyData = null;
 
-        if (!InDungeon) 
+        if (!InDungeon)
             this.currentLoop = 0;
-        if (Configuration.DutyConfig.AutoManageBossModAISettings) 
+        if (Configuration.DutyConfig.AutoManageBossModAISettings)
             BossMod_IPCSubscriber.DisablePresets();
 
         this.actions?.Rotation(true, false);
 
         this.SetGeneralSettings(true);
-        if (Configuration.DutyConfig is { AutoManageRotationPluginState: true, UsingAlternativeRotationPlugin: false }) 
+        if (Configuration.DutyConfig is { AutoManageRotationPluginState: true, UsingAlternativeRotationPlugin: false })
             this.SetRotationPluginSettings(false);
         if (this.indexer > 0 && !this.mainListClicked)
             this.indexer = -1;
@@ -2196,7 +994,7 @@ public sealed class AutoDuty : IDalamudPlugin
         if (DeathHelper.DeathState == PlayerLifeState.Revived)
             DeathHelper.Stop();
 
-        foreach (IActiveHelper helper in ActiveHelper.activeHelpers) 
+        foreach (IActiveHelper helper in ActiveHelper.activeHelpers)
             helper.StopIfRunning();
 
         Wrath_IPCSubscriber.Release();
@@ -2211,7 +1009,7 @@ public sealed class AutoDuty : IDalamudPlugin
         Svc.Framework.Update             -= this.Framework_Update;
         Svc.Framework.Update             -= SchedulerHelper.ScheduleInvoker;
         InstanceContentCrucible.Dispose();
-        FileHelper.FILESYSTEM_WATCHER?.Dispose();
+        FileHelper.FileSystemWatcher?.Dispose();
         FileHelper.fileWatcher?.Dispose();
         this.windowSystem?.RemoveAllWindows();
         ECommonsMain.Dispose();
@@ -2235,6 +1033,6 @@ public sealed class AutoDuty : IDalamudPlugin
         }
     }
 
-    public void OpenMainUI() => 
+    public void OpenMainUI() =>
         this.MainWindow?.IsOpen = true;
 }

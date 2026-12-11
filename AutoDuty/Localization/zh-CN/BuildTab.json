@@ -42,6 +42,9 @@
     "XDiff": "X-差值: ",
     "YDiff": "Y-差值: ",
     "ZDiff": "Z-差值: ",
-    "Diff": "差值: "
+    "Diff": "差值: ",
+    "ConditionsWhile": "条件满足时持续执行：",
+    "ConditionsUntil": "持续执行，直到条件满足：",
+    "NoPartyCoherency": "不要求靠近坦克"
   }
 }

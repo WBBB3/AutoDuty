@@ -280,7 +280,6 @@ public class ConfigurationProfileV2
         }
 
         public bool           AutoExitDuty                  { get; set; } = true;
-        public bool           OnlyExitWhenDutyDone          { get; set; } = false;
         public bool           AutoManageRotationPluginState { get; set; } = true;
         public RotationPlugin RotationPlugin                { get; set; } = RotationPlugin.All;
 
@@ -651,7 +650,7 @@ public class ConfigurationProfileV2
 
                         foreach (KeyValuePair<uint, KeyValuePair<string, int>> item in this.StopItemQtyItemDictionary)
                         {
-                            ImGui.Selectable($"{item.Value.Key} (Qty: {item.Value.Value})");
+                            ImGui.Selectable(Loc.Get("Runtime.Status.Quantity", item.Value.Key, item.Value.Value) + "###{0} (Qty: {1})");
                             if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
                             {
                                 this.StopItemQtyItemDictionary.Remove(item);
@@ -894,7 +893,8 @@ public class ConfigurationProfileV2
                             if (!shownTypes.Add(type))
                                 continue;
 
-                            if (ImGui.Selectable($"{name}##{id}_{type}_{name}") && Activator.CreateInstance(type) is LoopActionConfig actionConfig)
+                            using var actionID = ImRaii.PushId($"{name}##{id}_{type}_{name}");
+                            if (ImGui.Selectable($"{Loc.DisplayText(name)}###Action") && Activator.CreateInstance(type) is LoopActionConfig actionConfig)
                             {
                                 this.Add(actionConfig);
                                 Save();

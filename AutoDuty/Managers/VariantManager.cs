@@ -1,10 +1,10 @@
+using AutoDuty.Logging;
 using AutoDuty.Helpers;
 using ECommons;
 using ECommons.Automation.NeoTaskManager;
 using ECommons.DalamudServices;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using AutoDuty.Logging;
 
 namespace AutoDuty.Managers
 {
@@ -20,7 +20,7 @@ namespace AutoDuty.Managers
                 return;
             _taskManager.Enqueue(() => ADLogging.Info($"Queueing Duty: {content.Name}"),   "RegisterVariantDuty");
             _taskManager.Enqueue(() => ADLogging.Info($"Index#: {content.VVDIndex}"),      "RegisterVariantDuty");
-            _taskManager.Enqueue(() => Plugin.action = $"Queueing Duty: {content.Name}", "RegisterVariantDuty");
+            _taskManager.Enqueue(() => Plugin.action = Loc.Get("Runtime.Status.QueueDuty", content.Name), "RegisterVariantDuty");
             AtkUnitBase* addon = null;
             AtkUnitBase* yesno = null;
 

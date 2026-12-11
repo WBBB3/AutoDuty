@@ -35,8 +35,7 @@
     "Duty": {
       "Header": "Duty 설정",
       "AutoLeaveDuty": "최종 반복 작업에서 자동 퇴장",
-      "AutoLeaveDutyHelp": "패스 완료 후 던전에서 자동으로 퇴장합니다.",
-      "BlockLeavingDuty": "완료될 때까지 임무 퇴장 차단",
+      "AutoLeaveDutyHelp": "임무 완료 후에만 자동으로 퇴장합니다.",
       "AutoManageRotation": "딜사이클 플러그인 상태 자동 관리",
       "AutoManageRotationHelp": "각 임무 시작 시 AutoDuty가 딜사이클 플러그인을 활성화합니다\n*AutoDuty는 목록 순서대로 사용을 시도합니다",
       "Wrath": {
