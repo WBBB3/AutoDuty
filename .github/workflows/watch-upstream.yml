@@ -1,0 +1,77 @@
+name: Watch upstream
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream https://github.com/erdelf/AutoDuty.git || true
+          git fetch upstream master --quiet
+
+      - name: Compare
+        id: cmp
+        run: |
+          COUNT=$(git rev-list --count HEAD..upstream/master)
+          echo "count=$COUNT" >> $GITHUB_OUTPUT
+          echo "上游新提交数：$COUNT"
+          if [ "$COUNT" != "0" ]; then
+            git log --oneline HEAD..upstream/master > commits.txt
+            git diff --stat HEAD..upstream/master > stat.txt
+            git diff HEAD..upstream/master -- AutoDuty/Helpers/LevelingHelper.cs > leveling.diff || true
+          fi
+
+      - name: Open or update issue
+        if: steps.cmp.outputs.count != '0'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const count = '${{ steps.cmp.outputs.count }}';
+            const commits = fs.existsSync('commits.txt') ? fs.readFileSync('commits.txt', 'utf8') : '';
+            const stat = fs.existsSync('stat.txt') ? fs.readFileSync('stat.txt', 'utf8') : '';
+            const diff = fs.existsSync('leveling.diff') ? fs.readFileSync('leveling.diff', 'utf8') : '';
+            const title = `上游更新：${count} 个新提交待对照`;
+            const body = [
+              '上游 `erdelf/AutoDuty` 有新提交，需要对照移植：',
+              '',
+              '### 提交列表',
+              '```',
+              commits.trim(),
+              '```',
+              '',
+              '### 改动统计',
+              '```',
+              stat.trim().slice(0, 6000),
+              '```',
+              '',
+              '### LevelingHelper.cs 差异（我们改过这个文件，重点看）',
+              '```diff',
+              diff.trim().slice(0, 6000) || '（本文件无差异）',
+              '```',
+              '',
+              '处理方式：本地 merge upstream/master，解决冲突后打新 tag 发版。'
+            ].join('\n');
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo, state: 'open', labels: 'upstream'
+            });
+            const hit = existing.data.find(i => i.title === title);
+            if (hit) {
+              await github.rest.issues.update({ owner: context.repo.owner, repo: context.repo.repo, issue_number: hit.number, body });
+            } else {
+              await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo, title, body, labels: ['upstream'] });
+            }
