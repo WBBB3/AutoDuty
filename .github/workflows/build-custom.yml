@@ -72,4 +72,11 @@ jobs:
           files: AutoDuty/bin/Release/AutoDuty/latest.zip
           name: AutoDuty ${{ github.ref_name }}
           body: |
-            自建构建（W3B 定制）：自动练级清单已移除 L38 樵鸣洞 / L44 泽梅尔要塞 / L47 黄金谷 / L50 究极神兵 / L79 火山。
+            AutoDuty (W3B) 自建构建。
+
+            - 练级清单移除 L38 樵鸣洞 / L44 泽梅尔要塞 / L47 黄金谷 / L50 究极神兵 / L79 火山
+            - 练级清单可在游戏内编辑（`+` 添加 / 每行 `-` 移除），外置保存到配置目录 leveling.json
+            - 自动练级新增「自动切换低等级职业继续」：到设定等级后切到等级最低的可选战斗职业（可勾选允许职业）
+            - Playlist 新增古武 / 魂武预设副本列表
+
+            完整改动见 `repo.json` 的 Changelog 与仓库提交记录。
