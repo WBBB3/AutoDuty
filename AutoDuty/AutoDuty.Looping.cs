@@ -6,6 +6,7 @@ using Dalamud.Plugin.Services;
 using ECommons;
 using ECommons.Automation;
 using ECommons.DalamudServices;
+using ECommons.ExcelServices;
 using System.Diagnostics;
 
 namespace AutoDuty;
@@ -153,65 +154,156 @@ public sealed partial class AutoDuty
                                                                if (Plugin.States is PluginState.None)
                                                                    return;
 
-                                                               if (Configuration.Meta.AutoDutyModeEnum == AutoDutyMode.Looping && this.LevelingEnabled)
+                                                               bool leveling = Configuration.Meta.AutoDutyModeEnum == AutoDutyMode.Looping && this.LevelingEnabled;
+
+                                                               if (leveling && LevelingHelper.ShouldAutoSwitchJob())
                                                                {
-                                                                   ADLogging.Info("Leveling Enabled");
-                                                                   Content? duty = LevelingHelper.SelectHighestLevelingRelevantDuty(this.LevelingModeEnum);
-                                                                   if (duty != null)
-                                                                   {
-                                                                       if (this.LevelingModeEnum == LevelingMode.Support && Configuration.Meta.PreferTrustOverSupportLeveling && duty.ClassJobLevelRequired > 70)
-                                                                       {
-                                                                           this.levelingModeEnum           = LevelingMode.Trust_Solo;
-                                                                           Configuration.Meta.dutyModeEnum = DutyMode.Trust;
+                                                                   // 到切换等级线：先切职业，切完再选下一个本
+                                                                   if (this.TryEnqueueAutoSwitchJob())
+                                                                       this.taskManager.Enqueue(() => this.QueueNextLoopDuty(), "Loop-AutoSwitch-Continue");
 
-                                                                           Content? dutyTrust = LevelingHelper.SelectHighestLevelingRelevantDuty(this.LevelingModeEnum);
-
-                                                                           if (duty != dutyTrust)
-                                                                           {
-                                                                               ADLogging.Info("Trust can't run highest support duty");
-
-                                                                               this.levelingModeEnum           = LevelingMode.Support;
-                                                                               Configuration.Meta.dutyModeEnum = DutyMode.Support;
-                                                                           }
-                                                                       }
-
-                                                                       ADLogging.Info($"Next Leveling Duty: {duty.Name} with {Configuration.Meta.dutyModeEnum} {this.levelingModeEnum}");
-                                                                       this.CurrentTerritoryContent = duty;
-                                                                       ContentPathsManager.DictionaryPaths[duty.TerritoryType].SelectPath(out this.currentPath);
-                                                                   }
-                                                                   else
-                                                                   {
-                                                                       this.currentLoop = Configuration.Meta.LoopTimes;
-                                                                       this.LoopsCompleteActions();
-                                                                       return;
-                                                                   }
+                                                                   return;
                                                                }
 
-                                                               this.taskManager.Enqueue(() => ADLogging.Debug($"Registering New Loop"));
-
-                                                               this.Queue(this.CurrentTerritoryContent!);
-                                                               this.taskManager.Enqueue(() => ADLogging.Debug($"Incrementing LoopCount, Setting Action Var, Wait for CorrectTerritory, PlayerIsValid, DutyStarted, and NavIsReady"));
-                                                               this.taskManager.Enqueue(() =>
-                                                                                        {
-                                                                                            if (Configuration.Meta.AutoDutyModeEnum == AutoDutyMode.Playlist)
-                                                                                            {
-                                                                                                this.currentLoop             = this.PlaylistCurrentEntry?.curCount ?? this.currentLoop + 1;
-                                                                                                Configuration.Meta.LoopTimes = this.PlaylistCurrentEntry?.count    ?? Configuration.Meta.LoopTimes;
-                                                                                            }
-                                                                                            else
-                                                                                            {
-                                                                                                this.currentLoop ++;
-                                                                                            }
-                                                                                        }, "Loop-IncrementCurrentLoop");
-                                                               this.taskManager.Enqueue(() => this.action = Loc.Get("Runtime.Status.Looping", this.CurrentTerritoryContent?.Name, this.currentLoop, Configuration.Meta.LoopTimes), "Loop-SetAction");
-                                                               this.taskManager.Enqueue(() => Svc.ClientState.TerritoryType == this.CurrentTerritoryContent?.TerritoryType, "Loop-WaitCorrectTerritory",
-                                                                                        new TaskManagerConfiguration(int.MaxValue));
-                                                               this.taskManager.Enqueue(() => PlayerHelper.IsValid,                 "Loop-WaitPlayerValid", new TaskManagerConfiguration(int.MaxValue));
-                                                               this.taskManager.Enqueue(() => Svc.DutyState.IsDutyStarted,          "Loop-WaitDutyStarted", new TaskManagerConfiguration(int.MaxValue));
-                                                               this.taskManager.Enqueue(() => VNavmesh_IPCSubscriber.Nav_IsReady, "Loop-WaitNavReady", new TaskManagerConfiguration(int.MaxValue));
-                                                               this.taskManager.Enqueue(() => ADLogging.Debug($"StartNavigation"));
-                                                               this.taskManager.Enqueue(() => this.StartNavigation(true), "Loop-StartNavigation");
+                                                               this.QueueNextLoopDuty();
                                                            }, () => !MultiboxUtility.MultiboxBlockingNextStep);
+    }
+
+    /// <summary>选下一个本并把下一圈的任务排进 TaskManager（自动练级时按当前职业等级/装等重新选）。</summary>
+    private void QueueNextLoopDuty()
+    {
+        if (Plugin.States is PluginState.None)
+            return;
+
+        if (Configuration.Meta.AutoDutyModeEnum == AutoDutyMode.Looping && this.LevelingEnabled)
+        {
+            ADLogging.Info("Leveling Enabled");
+            Content? duty = LevelingHelper.SelectHighestLevelingRelevantDuty(this.LevelingModeEnum);
+            if (duty != null)
+            {
+                if (this.LevelingModeEnum == LevelingMode.Support && Configuration.Meta.PreferTrustOverSupportLeveling && duty.ClassJobLevelRequired > 70)
+                {
+                    this.levelingModeEnum           = LevelingMode.Trust_Solo;
+                    Configuration.Meta.dutyModeEnum = DutyMode.Trust;
+
+                    Content? dutyTrust = LevelingHelper.SelectHighestLevelingRelevantDuty(this.LevelingModeEnum);
+
+                    if (duty != dutyTrust)
+                    {
+                        ADLogging.Info("Trust can't run highest support duty");
+
+                        this.levelingModeEnum           = LevelingMode.Support;
+                        Configuration.Meta.dutyModeEnum = DutyMode.Support;
+                    }
+                }
+
+                ADLogging.Info($"Next Leveling Duty: {duty.Name} with {Configuration.Meta.dutyModeEnum} {this.levelingModeEnum}");
+                this.CurrentTerritoryContent = duty;
+                ContentPathsManager.DictionaryPaths[duty.TerritoryType].SelectPath(out this.currentPath);
+            }
+            else
+            {
+                this.currentLoop = Configuration.Meta.LoopTimes;
+                this.LoopsCompleteActions();
+                return;
+            }
+        }
+
+        this.taskManager.Enqueue(() => ADLogging.Debug($"Registering New Loop"));
+
+        this.Queue(this.CurrentTerritoryContent!);
+        this.taskManager.Enqueue(() => ADLogging.Debug($"Incrementing LoopCount, Setting Action Var, Wait for CorrectTerritory, PlayerIsValid, DutyStarted, and NavIsReady"));
+        this.taskManager.Enqueue(() =>
+                                 {
+                                     if (Configuration.Meta.AutoDutyModeEnum == AutoDutyMode.Playlist)
+                                     {
+                                         this.currentLoop             = this.PlaylistCurrentEntry?.curCount ?? this.currentLoop + 1;
+                                         Configuration.Meta.LoopTimes = this.PlaylistCurrentEntry?.count    ?? Configuration.Meta.LoopTimes;
+                                     }
+                                     else
+                                     {
+                                         this.currentLoop ++;
+                                     }
+                                 }, "Loop-IncrementCurrentLoop");
+        this.taskManager.Enqueue(() => this.action = Loc.Get("Runtime.Status.Looping", this.CurrentTerritoryContent?.Name, this.currentLoop, Configuration.Meta.LoopTimes), "Loop-SetAction");
+        this.taskManager.Enqueue(() => Svc.ClientState.TerritoryType == this.CurrentTerritoryContent?.TerritoryType, "Loop-WaitCorrectTerritory",
+                                 new TaskManagerConfiguration(int.MaxValue));
+        this.taskManager.Enqueue(() => PlayerHelper.IsValid,                 "Loop-WaitPlayerValid", new TaskManagerConfiguration(int.MaxValue));
+        this.taskManager.Enqueue(() => Svc.DutyState.IsDutyStarted,          "Loop-WaitDutyStarted", new TaskManagerConfiguration(int.MaxValue));
+        this.taskManager.Enqueue(() => VNavmesh_IPCSubscriber.Nav_IsReady, "Loop-WaitNavReady", new TaskManagerConfiguration(int.MaxValue));
+        this.taskManager.Enqueue(() => ADLogging.Debug($"StartNavigation"));
+        this.taskManager.Enqueue(() => this.StartNavigation(true), "Loop-StartNavigation");
+    }
+
+    /// <summary>
+    /// 当前职业到达切换等级线：排队把套装切到等级最低的可选职业。
+    /// 返回 false 表示没有可切的职业（已经停止循环）。
+    /// </summary>
+    private unsafe bool TryEnqueueAutoSwitchJob()
+    {
+        Job? targetJob = LevelingHelper.FindAutoSwitchTargetJob();
+
+        if (targetJob == null)
+        {
+            ADLogging.Warning("自动切换职业：没有可切换的低等级职业，停止自动练级");
+            this.currentLoop = Configuration.Meta.LoopTimes;
+            this.LoopsCompleteActions();
+            return false;
+        }
+
+        Job target = targetJob.Value;
+
+        if (!LevelingHelper.TryGetGearsetForJob(target, out int gearsetId, out short targetItemLevel))
+        {
+            ADLogging.Warning($"自动切换职业：{target} 没有可用套装，停止自动练级");
+            this.currentLoop = Configuration.Meta.LoopTimes;
+            this.LoopsCompleteActions();
+            return false;
+        }
+
+        ADLogging.Info($"自动切换职业：{Player.Job} (Lv{PlayerHelper.GetCurrentLevelFromSheet(Player.Job)}) -> {target} (Lv{PlayerHelper.GetCurrentLevelFromSheet(target)})，切换等级线 {LevelingHelper.AutoSwitchJobLevel}");
+
+        // 目标职业低于 71 级（或装备不够 370）时 Trust 练级选不出本，先把练级模式切回 Support
+        if (this.LevelingModeEnum.IsTrustLeveling() && (PlayerHelper.GetCurrentLevelFromSheet(target) < 71 || targetItemLevel < 370))
+        {
+            this.levelingModeEnum           = LevelingMode.Support;
+            Configuration.Meta.dutyModeEnum = DutyMode.Support;
+            ADLogging.Info("自动切换职业：目标职业不满足 Trust 条件，练级模式切回 Support");
+        }
+
+        int  attempts    = 0;
+        long lastAttempt = 0;
+
+        this.taskManager.Enqueue(() =>
+        {
+            RaptureGearsetModule* module = RaptureGearsetModule.Instance();
+
+            if (module == null || !module->IsValidGearset(gearsetId))
+            {
+                ADLogging.Warning($"自动切换职业：套装 {gearsetId} 不可用");
+                return true;
+            }
+
+            if (Player.Job == target)
+                return PlayerHelper.IsReadyFull;
+
+            long now = Environment.TickCount64;
+
+            if (now - lastAttempt < 1000)
+                return false;
+
+            if (attempts++ >= 30)
+            {
+                ADLogging.Warning($"自动切换职业：{target} 切换超时，沿用当前职业继续");
+                return true;
+            }
+
+            lastAttempt = now;
+            module->EquipGearset(gearsetId);
+            return false;
+        }, "AutoSwitchJob-Equip", new TaskManagerConfiguration(int.MaxValue));
+
+        return true;
     }
 
     private void LoopsCompleteActions()

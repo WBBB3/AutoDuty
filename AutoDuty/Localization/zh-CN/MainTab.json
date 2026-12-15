@@ -35,6 +35,10 @@
     "SwitchCombatJob": "请先切换到战斗职业，才能使用 AutoDuty。",
     "BlueMageRestriction": "青魔法师无法参加亲信战友、剧情辅助器或多变迷宫。\n请切换常规战斗职业。",
     "LevelingModeStatus": "当前练级状态：等级 {0} (装等 {1})",
+    "AutoSwitchJob": "自动切换低等级职业继续",
+    "AutoSwitchJobHelp": "当前职业达到下面的等级后，自动切到等级最低的可用战斗职业（需要有套装）继续练级。",
+    "AutoSwitchJobLevel": "切换等级",
+    "AutoSwitchJobListHint": "只在这些职业之间切换；不勾选 = 全部战斗职业（不含青魔 / 驯兽师）。",
     "LevelingAddDuty": "向练级清单添加副本",
     "LevelingRemoveDuty": "从练级清单移除这个副本",
     "LevelingAddDutySearch": "搜索副本名或 TerritoryType...",
@@ -203,6 +207,25 @@
     "Playlist": {
       "DeleteHelp": "删除已保存的播放列表\n按住 Ctrl 可操作",
       "SaveHelp": "以输入的名称保存当前播放列表\n按住 Ctrl 可操作"
-    }
+    },
+    "RelicPresetLabel": "预设副本列表…",
+    "RelicPresetHelp": "载入为临时列表；Ctrl+保存可存进「我的列表」。九书已按书拆成 9 条；讨伐用 Trial 模式；刷光两段用极神（古武极莫古力/极火、魂武极女神/极鬼神，每次 1 次，循环由自动肝武插件调用），也可用 Raid 模式刷 A9S；魂武·觉醒要装 i170、真元灵要装 i260；古武九书要装魂晶武器。",
+    "RelicPresetZodiacI80": "i80 古武·上古武器（2 本）",
+    "RelicPresetZodiacBraves": "i125 古武·黄道四任务（16 本）",
+    "RelicPresetAnimaAwaken": "i200 魂武·觉醒（10 本）",
+    "RelicPresetAnimaTrue": "i270 魂武·真元灵（3 本）",
+    "RelicPresetBook1": "i100 古武·火天文书·第一卷（3 本）",
+    "RelicPresetBook2": "i100 古武·水天文书·第一卷（3 本）",
+    "RelicPresetBook3": "i100 古武·风天文书·第一卷（3 本）",
+    "RelicPresetBook4": "i100 古武·火天文书·第二卷（3 本）",
+    "RelicPresetBook5": "i100 古武·水天文书·第二卷（3 本）",
+    "RelicPresetBook6": "i100 古武·风天文书·第二卷（3 本）",
+    "RelicPresetBook7": "i100 古武·火狱文书·第一卷（3 本）",
+    "RelicPresetBook8": "i100 古武·水狱文书·第一卷（3 本）",
+    "RelicPresetBook9": "i100 古武·土天文书·第一卷（3 本）",
+    "RelicPresetZodiacTrials": "i80 古武·5 讨伐（5 场）",
+    "RelicPresetAnimaTrials": "i275 魂武·12 蛮神连战（12 场）",
+    "RelicPresetZodiacLight": "i115 古武·刷光极神（极莫古力 / 极火）",
+    "RelicPresetAnimaLight": "i270 魂武·刷光极神（极女神 / 极鬼神）"
   }
 }

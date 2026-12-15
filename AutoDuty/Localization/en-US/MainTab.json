@@ -36,6 +36,10 @@
     "LimitedJobRestriction": "Limited Jobs cannot run Trust, Duty Support, Squadron or Variant dungeons. Please switch jobs or select a different category.",
     "CrucibleRestriction": "Crucible can only be run by Beastmaster",
     "LevelingModeStatus": "Leveling Mode: L{0} (i{1})",
+    "AutoSwitchJob": "Auto-switch to a lower-level job and continue",
+    "AutoSwitchJobHelp": "When the current job reaches the level below, switch to the lowest-level allowed combat job (a gearset is required) and keep leveling.",
+    "AutoSwitchJobLevel": "Switch at level",
+    "AutoSwitchJobListHint": "Only switch between the checked jobs. If none are checked, all combat jobs are used (except Blue Mage and Beastmaster).",
     "LevelingAddDuty": "Add a duty to the leveling list",
     "LevelingRemoveDuty": "Remove this duty from the leveling list",
     "LevelingAddDutySearch": "Search by name or TerritoryType...",
@@ -202,6 +206,25 @@
     "Playlist": {
       "DeleteHelp": "Deletes the saved Playlist\nHold ctrl to enable",
       "SaveHelp": "Saves the current Playlist with the name written\nHold ctrl to enable"
-    }
+    },
+    "RelicPresetLabel": "Preset duty lists…",
+    "RelicPresetHelp": "Loads a temporary playlist; Ctrl+save keeps it. Nine books are split per book. Trials use Trial mode. Light farming uses extremes (Zodiac: Mog/Ifrit EX; Anima: Sophia/Zurvan EX, 32 runs each ~= 2000 light) or Raid mode on A9S. Equip i170 for Awakened and i260 for True Anima; equip the Atma weapon for the books.",
+    "RelicPresetZodiacI80": "i80 Zodiac · Relic (2)",
+    "RelicPresetZodiacBraves": "i125 Zodiac · 4 Braves Quests (16)",
+    "RelicPresetAnimaAwaken": "i200 Anima · Awakened (10)",
+    "RelicPresetAnimaTrue": "i270 Anima · True Anima (3)",
+    "RelicPresetBook1": "i100 Zodiac · Fire Book I (3)",
+    "RelicPresetBook2": "i100 Zodiac · Water Book I (3)",
+    "RelicPresetBook3": "i100 Zodiac · Wind Book I (3)",
+    "RelicPresetBook4": "i100 Zodiac · Fire Book II (3)",
+    "RelicPresetBook5": "i100 Zodiac · Water Book II (3)",
+    "RelicPresetBook6": "i100 Zodiac · Wind Book II (3)",
+    "RelicPresetBook7": "i100 Zodiac · Fire Prison Book I (3)",
+    "RelicPresetBook8": "i100 Zodiac · Water Prison Book I (3)",
+    "RelicPresetBook9": "i100 Zodiac · Earth Book I (3)",
+    "RelicPresetZodiacTrials": "i80 Zodiac · 5 Trials (5)",
+    "RelicPresetAnimaTrials": "i275 Anima · 12 Trials (12)",
+    "RelicPresetZodiacLight": "i115 Zodiac · Light (Mog/Ifrit EX)",
+    "RelicPresetAnimaLight": "i270 Anima · Light (Sophia/Zurvan EX)"
   }
 }

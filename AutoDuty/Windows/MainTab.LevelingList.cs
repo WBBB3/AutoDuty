@@ -7,10 +7,15 @@ using AutoDuty.Helpers;
 using AutoDuty.Logging;
 using AutoDuty.Managers;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
+using ECommons.DalamudServices;
+using ECommons.ExcelServices;
+using ECommons.ImGuiMethods;
 
 namespace AutoDuty.Windows;
 
+using Configurations;
 using static Data.Classes;
 
 internal static partial class MainTab
@@ -68,6 +73,58 @@ internal static partial class MainTab
         {
             ADLogging.ChatError(Loc.Get("MainTab.LevelingSaveFailed", error ?? string.Empty));
         }
+    }
+
+    /// <summary>「自动切换低等级职业继续练级」的设置区：切换等级 + 允许切换的职业。</summary>
+    internal static void DrawAutoSwitchJobSettings()
+    {
+        if (!PlayerHelper.IsReady)
+            return;
+
+        ImGui.AlignTextToFramePadding();
+        ImGui.Text(Loc.Get("MainTab.AutoSwitchJobLevel"));
+        ImGui.SameLine();
+
+        ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+        int switchLevel = Configuration.Meta.AutoSwitchJobLevel;
+        if (ImGui.InputInt("##AutoSwitchJobLevelInput", ref switchLevel, 1, 5))
+        {
+            Configuration.Meta.AutoSwitchJobLevel = Math.Clamp(switchLevel, 1, 100);
+            ConfigurationProfileV2.Save();
+        }
+
+        ImGuiEx.TextWrapped(Loc.Get("MainTab.AutoSwitchJobListHint"));
+
+        int columns = Math.Clamp((int)(ImGui.GetContentRegionAvail().X / (150 * ImGuiHelpers.GlobalScale)), 2, 5);
+        ImGui.Columns(columns, "##AutoSwitchJobColumns", false);
+
+        foreach (Job job in LevelingHelper.AutoSwitchCombatJobs)
+        {
+            List<uint> selectedJobs = Configuration.Meta.AutoSwitchJobList;
+            bool selected = selectedJobs.Contains((uint)job);
+
+            string jobName = Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>().GetRowOrDefault((uint)job)?.Name.ToString() ?? job.ToString();
+            short level = PlayerHelper.GetCurrentLevelFromSheet(job);
+
+            if (ImGui.Checkbox($"{jobName} Lv{level}###AutoSwitchJob_{(int)job}", ref selected))
+            {
+                if (selected)
+                {
+                    if (!selectedJobs.Contains((uint)job))
+                        selectedJobs.Add((uint)job);
+                }
+                else
+                {
+                    selectedJobs.Remove((uint)job);
+                }
+
+                ConfigurationProfileV2.Save();
+            }
+
+            ImGui.NextColumn();
+        }
+
+        ImGui.Columns(1);
     }
 
     internal sealed class AddLevelingDutyWindow : Window

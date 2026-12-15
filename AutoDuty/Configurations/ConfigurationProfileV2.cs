@@ -85,6 +85,11 @@ public class ConfigurationProfileV2
         public bool PreferTrustOverSupportLeveling { get; set; } = false;
         public bool SquadronAssignLowestMembers    { get; set; } = true;
 
+        // 自动切换低等级职业继续练级
+        public bool       AutoSwitchLowLevelJob { get; set; } = false;
+        public int        AutoSwitchJobLevel    { get; set; } = 100;
+        public List<uint> AutoSwitchJobList     { get; set; } = [];
+
         public CrucibleConfig Crucible { get; set; } = new();
 
         [JsonObject(MemberSerialization.OptOut)]

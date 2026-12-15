@@ -36,6 +36,10 @@
     "LimitedJobRestriction": "特職無法執行親信戰友、劇情輔助器、冒險者分隊或多變迷宮。請切換職業或選擇其他類別。",
     "CrucibleRestriction": "只有馴獸師能挑戰鬥獸奇弈",
     "LevelingModeStatus": "練級模式: 等級{0} (裝等{1})",
+    "AutoSwitchJob": "自動切換低等級職業繼續",
+    "AutoSwitchJobHelp": "當前職業達到下面的等級後，自動切到等級最低的可用戰鬥職業（需要套裝）繼續練級。",
+    "AutoSwitchJobLevel": "切換等級",
+    "AutoSwitchJobListHint": "只在這些職業之間切換；不勾選 = 全部戰鬥職業（不含青魔 / 馴獸師）。",
     "SelectSupportTrust": "請選擇劇情輔助器、親信戰友、冒險者分隊或一般副本，以顯示副本清單。",
     "CurrentGearset": "目前套裝",
     "Busy": "忙碌中...",
@@ -197,6 +201,25 @@
     "Playlist": {
       "DeleteHelp": "刪除已儲存的播放清單\n按住 Ctrl 以啟用",
       "SaveHelp": "以輸入的名稱儲存目前播放清單\n按住 Ctrl 以啟用"
-    }
+    },
+    "RelicPresetLabel": "預設副本清單…",
+    "RelicPresetHelp": "載入為臨時清單；Ctrl+儲存可存到「我的清單」。九書已按書拆成 9 條；討伐用 Trial 模式；刷光兩段用極神（古武極莫古力/極火、魂武極女神/極鬼神，每次 1 次，循环由自动肝武插件调用），也可用 Raid 模式刷 A9S；魂武·覺醒要裝 i170、真元靈要裝 i260；古武九書要裝魂晶武器。",
+    "RelicPresetZodiacI80": "i80 古武·上古武器（2 本）",
+    "RelicPresetZodiacBraves": "i125 古武·黃道四任務（16 本）",
+    "RelicPresetAnimaAwaken": "i200 魂武·覺醒（10 本）",
+    "RelicPresetAnimaTrue": "i270 魂武·真元靈（3 本）",
+    "RelicPresetBook1": "i100 古武·火天文書·第一卷（3 本）",
+    "RelicPresetBook2": "i100 古武·水天文書·第一卷（3 本）",
+    "RelicPresetBook3": "i100 古武·風天文書·第一卷（3 本）",
+    "RelicPresetBook4": "i100 古武·火天文書·第二卷（3 本）",
+    "RelicPresetBook5": "i100 古武·水天文書·第二卷（3 本）",
+    "RelicPresetBook6": "i100 古武·風天文書·第二卷（3 本）",
+    "RelicPresetBook7": "i100 古武·火獄文書·第一卷（3 本）",
+    "RelicPresetBook8": "i100 古武·水獄文書·第一卷（3 本）",
+    "RelicPresetBook9": "i100 古武·土天文書·第一卷（3 本）",
+    "RelicPresetZodiacTrials": "i80 古武·5 討伐（5 場）",
+    "RelicPresetAnimaTrials": "i275 魂武·12 蠻神連戰（12 場）",
+    "RelicPresetZodiacLight": "i115 古武·刷光極神（極莫古力 / 極火）",
+    "RelicPresetAnimaLight": "i270 魂武·刷光極神（極女神 / 極鬼神）"
   }
 }

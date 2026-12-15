@@ -1,4 +1,4 @@
-﻿using ECommons.DalamudServices;
+using ECommons.DalamudServices;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -38,7 +38,7 @@ namespace AutoDuty.Updater
             }
             catch (Exception ex)
             {
-                ADLogging.Error($"{ex}");
+                ADLogging.Warning($"路径文件下载失败（网络）：{ex.Message}");
                 return false;
             }
         }
@@ -60,7 +60,7 @@ namespace AutoDuty.Updater
             }
             catch (Exception ex)
             {
-                ADLogging.Error($"{ex}");
+                ADLogging.Warning($"路径更新检查失败（网络，不影响本地已安装的路径）：{ex.Message}");
                 return (null, null);
             }
         }

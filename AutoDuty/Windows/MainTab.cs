@@ -328,6 +328,19 @@ internal static partial class MainTab
                                 }
 
                                 ImGuiEx.HelpMarker(Loc.Get("Runtime.UI.ExperimentalHelp"));
+
+                                // 自动切换低等级职业继续练级
+                                bool autoSwitchJob = Configuration.Meta.AutoSwitchLowLevelJob;
+                                if (ImGui.Checkbox(Loc.Get("MainTab.AutoSwitchJob") + "###AutoSwitchLowLevelJob", ref autoSwitchJob))
+                                {
+                                    Configuration.Meta.AutoSwitchLowLevelJob = autoSwitchJob;
+                                    ConfigurationProfileV2.Save();
+                                }
+
+                                ImGuiComponents.HelpMarker(Loc.Get("MainTab.AutoSwitchJobHelp"));
+
+                                if (Configuration.Meta.AutoSwitchLowLevelJob)
+                                    DrawAutoSwitchJobSettings();
                             }
 
                             if (Configuration.Meta.DutyModeEnum == DutyMode.Squadron)
@@ -513,6 +526,30 @@ internal static partial class MainTab
 
                     if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                         ImGui.SetTooltip(Loc.Get("MainTab.Playlist.SaveHelp"));
+
+                    // 古武 / 魂武的预设副本列表：载入成临时列表，按 Ctrl + 保存可存进「我的列表」
+                    ImGui.Spacing();
+                    ImGui.PushItemWidth(ImGui.GetContentRegionAvail().X - 160 * ImGuiHelpers.GlobalScale);
+
+                    using (ImRaii.ComboDisposable presetCombo = ImRaii.Combo("##RelicPresetCombo", Loc.Get("MainTab.RelicPresetLabel")))
+                    {
+                        if (presetCombo)
+                        {
+                            foreach (RelicDutyLists.Preset preset in RelicDutyLists.Presets)
+                            {
+                                if (ImGui.Selectable(RelicDutyLists.NameOf(preset) + "###RelicPreset_" + preset.Key))
+                                {
+                                    playlistName = RelicDutyLists.NameOf(preset);
+                                    LoadPlaylist(RelicDutyLists.Build(preset));
+                                }
+                            }
+                        }
+                    }
+
+                    ImGui.PopItemWidth();
+
+                    if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                        ImGui.SetTooltip(Loc.Get("MainTab.RelicPresetHelp"));
                 }
 
                 ushort ilvl = InventoryHelper.CurrentItemLevel;

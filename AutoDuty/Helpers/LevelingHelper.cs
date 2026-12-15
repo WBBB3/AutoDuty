@@ -1,7 +1,9 @@
 using ECommons;
 using ECommons.DalamudServices;
+using ECommons.ExcelServices;
 using ECommons.GameFunctions;
 using AutoDuty.Logging;
+using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 
 namespace AutoDuty.Helpers
 {
@@ -126,6 +128,87 @@ namespace AutoDuty.Helpers
                 }
 
             return curContent;
+        }
+
+        // ---- 自动切换低等级职业继续练级 ----
+
+        /// <summary>勾选框里列出的职业：全部战斗职业，不含青魔 / 驯兽师。</summary>
+        internal static readonly Job[] AutoSwitchCombatJobs =
+        [
+            Job.PLD, Job.MNK, Job.WAR, Job.DRG, Job.BRD, Job.WHM, Job.BLM,
+            Job.SMN, Job.SCH, Job.NIN, Job.MCH, Job.DRK, Job.AST, Job.SAM,
+            Job.RDM, Job.GNB, Job.DNC, Job.RPR, Job.SGE, Job.VPR, Job.PCT,
+        ];
+
+        /// <summary>「达到此等级后切换」的等级线，限制在 1~100。</summary>
+        internal static int AutoSwitchJobLevel => Math.Clamp(Configuration.Meta.AutoSwitchJobLevel, 1, 100);
+
+        /// <summary>这个职业是否允许被切换过去：勾选列表为空 = 全部战斗职业（不含青魔 / 驯兽师）。</summary>
+        internal static bool IsAutoSwitchJobAllowed(Job job)
+        {
+            if (Array.IndexOf(AutoSwitchCombatJobs, job) < 0)
+                return false;
+
+            List<uint> selected = Configuration.Meta.AutoSwitchJobList;
+            return selected.Count == 0 || selected.Contains((uint)job);
+        }
+
+        /// <summary>当前职业是否已经达到切换等级线。</summary>
+        internal static bool ShouldAutoSwitchJob() =>
+            Configuration.Meta.AutoSwitchLowLevelJob &&
+            PlayerHelper.GetCurrentLevelFromSheet(Player.Job) >= AutoSwitchJobLevel;
+
+        /// <summary>挑一个「未到切换线、等级最低」的可选战斗职业；没有返回 null。</summary>
+        internal static Job? FindAutoSwitchTargetJob()
+        {
+            Job?  best      = null;
+            short bestLevel = short.MaxValue;
+
+            foreach (Job job in AutoSwitchCombatJobs)
+            {
+                if (job == Player.Job || !IsAutoSwitchJobAllowed(job))
+                    continue;
+
+                short level = PlayerHelper.GetCurrentLevelFromSheet(job);
+
+                // 等级 0 = 没开这个职业；< 15 连 Support 练级都进不去；>= 切换线的不再练
+                if (level < 15 || level >= AutoSwitchJobLevel)
+                    continue;
+
+                if (level >= bestLevel)
+                    continue;
+
+                if (!TryGetGearsetForJob(job, out _, out _))
+                    continue;
+
+                best      = job;
+                bestLevel = level;
+            }
+
+            return best;
+        }
+
+        /// <summary>找某个职业的套装条目（装备套装才会切职业）。</summary>
+        internal static unsafe bool TryGetGearsetForJob(Job job, out int gearsetId, out short itemLevel)
+        {
+            gearsetId = -1;
+            itemLevel = 0;
+
+            RaptureGearsetModule* module = RaptureGearsetModule.Instance();
+            if (module == null)
+                return false;
+
+            foreach (RaptureGearsetModule.GearsetEntry entry in module->Entries)
+            {
+                if (entry.ClassJob != (byte)job || !module->IsValidGearset(entry.Id))
+                    continue;
+
+                gearsetId = entry.Id;
+                itemLevel = entry.ItemLevel;
+                return true;
+            }
+
+            return false;
         }
     }
 }
