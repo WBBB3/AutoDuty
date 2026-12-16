@@ -165,7 +165,9 @@ internal sealed class GroundPathRecovery
         Vector3 horizontal = destination - from;
         horizontal.Y = 0;
         float distance = horizontal.Length();
-        if (drop < 3f || drop > 64f || distance < 0.5f || distance > 6f)
+        // 落差终点可能在较远处（例如奇坦那神影洞老二后的长滑道，落差约 30m、水平 12~19m）：
+        // 水平距离放宽到 32m；是否真的能落下去仍由下面的走廊净空 + 落点地面检查判断。
+        if (drop < 3f || drop > 64f || distance < 0.5f || distance > 32f)
             return null;
 
         Vector3 direction = horizontal / distance;

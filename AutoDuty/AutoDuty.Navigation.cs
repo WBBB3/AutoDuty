@@ -296,7 +296,7 @@ public sealed partial class AutoDuty
                 return;
             }
             if (this.navigationRetryCount == 1 && PlayerHelper.IsReady &&
-                this.pathAction.Name is "MoveTo" or "Boss" or "StopForCombat")
+                this.pathAction.Name is "MoveTo" or "Boss" or "StopForCombat" or "Wait")
             {
                 this.navigationRecovery = GroundPathRecovery.FindPath(Player.Position, this.pathAction.Position);
                 ADLogging.Warning($"Checking ground route recovery: index={this.indexer}, target={this.pathAction.Position}");
