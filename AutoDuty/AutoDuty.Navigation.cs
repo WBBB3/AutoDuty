@@ -203,6 +203,7 @@ public sealed partial class AutoDuty
             string recoveryFailure = this.navigationRecovery.FailureReason;
             Vector3 recoveryStart = this.navigationRecovery.StartPosition;
             bool recoveryDrop = this.navigationRecovery.IsDrop;
+            bool recoveryFallback = this.navigationRecovery.IsFallbackDrop;
             this.navigationRecovery = null;
             if (recoveryPath is { Count: > 0 } &&
                 Vector3.Distance(Player.Position, recoveryStart) <= 1.5f)
@@ -210,7 +211,7 @@ public sealed partial class AutoDuty
                 this.navigationRecoveryDestination = recoveryPath[^1];
                 VNavmesh_IPCSubscriber.Path_SetTolerance(0.25f);
                 VNavmesh_IPCSubscriber.Path_MoveTo(recoveryPath, false);
-                ADLogging.Warning($"Recovering incomplete route on collision-checked {(recoveryDrop ? "drop" : "ground")}: index={this.indexer}, points={recoveryPath.Count}, target={this.pathAction.Position}");
+                ADLogging.Warning($"Recovering incomplete route on collision-checked {(recoveryDrop ? (recoveryFallback ? "drop (fallback)" : "drop") : "ground")}: index={this.indexer}, points={recoveryPath.Count}, target={this.pathAction.Position}");
             }
             else
             {

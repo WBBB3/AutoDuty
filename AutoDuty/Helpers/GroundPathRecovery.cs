@@ -19,6 +19,7 @@ internal sealed class GroundPathRecovery
     private (int X, int Z) meshCandidate;
     private float meshCandidateDistance = float.MaxValue;
     private int meshQueries;
+    private string dropFailure = string.Empty;
 
     private GroundPathRecovery(Vector3 start, Vector3 destination)
     {
@@ -39,13 +40,14 @@ internal sealed class GroundPathRecovery
 
         this.start = groundStart;
         this.meshCandidateDistance = Vector3.Distance(groundStart, destination);
-        if (FindDropPath(groundStart, destination) is { } dropPath)
+        if (FindDropPath(groundStart, destination, out string dropFailure) is { } dropPath)
         {
             this.Path = dropPath;
             this.IsDrop = true;
             this.IsComplete = true;
             return;
         }
+        this.dropFailure = dropFailure;
         this.nodes[(0, 0)] = (groundStart, 0, (0, 0));
         this.pending.Enqueue((0, 0), Vector3.Distance(groundStart, destination));
     }
@@ -53,6 +55,7 @@ internal sealed class GroundPathRecovery
     internal bool IsComplete { get; private set; }
     internal Vector3 StartPosition => this.start;
     internal bool IsDrop { get; private set; }
+    internal bool IsFallbackDrop { get; private set; }
     internal List<Vector3>? Path { get; private set; }
     internal string FailureReason { get; private set; } = "Search limit reached or no ground connection";
 
@@ -92,7 +95,17 @@ internal sealed class GroundPathRecovery
             if (this.visited.Count >= 2048 || !this.pending.TryDequeue(out var key, out _))
             {
                 string termination = this.visited.Count >= 2048 ? "Search node limit reached" : "Ground search exhausted";
-                this.FailureReason = $"{termination}, visited={this.visited.Count}; last rejected candidate: {this.FailureReason}";
+                // 同层地面完全找不到时，再退一步：目标确实在下方且落点高度附近有地面就允许直接落下去
+                // （等同于路径数据里的 MoveTo args=false 长滑道用法）。
+                if (this.TryFallbackDrop(out Vector3 fallbackLanding, out string fallbackFailure))
+                {
+                    this.Path = [fallbackLanding];
+                    this.IsDrop = true;
+                    this.IsFallbackDrop = true;
+                    this.IsComplete = true;
+                    return;
+                }
+                this.FailureReason = $"{termination}, visited={this.visited.Count}; last rejected candidate: {this.FailureReason}; drop rejected: {this.dropFailure}; fallback drop rejected: {fallbackFailure}";
                 this.IsComplete = true;
                 return;
             }
@@ -159,8 +172,9 @@ internal sealed class GroundPathRecovery
         this.IsComplete = true;
     }
 
-    private static List<Vector3>? FindDropPath(Vector3 from, Vector3 destination)
+    private static List<Vector3>? FindDropPath(Vector3 from, Vector3 destination, out string failure)
     {
+        failure = string.Empty;
         float drop = from.Y - destination.Y;
         Vector3 horizontal = destination - from;
         horizontal.Y = 0;
@@ -168,7 +182,10 @@ internal sealed class GroundPathRecovery
         // 落差终点可能在较远处（例如奇坦那神影洞老二后的长滑道，落差约 30m、水平 12~19m）：
         // 水平距离放宽到 32m；是否真的能落下去仍由下面的走廊净空 + 落点地面检查判断。
         if (drop < 3f || drop > 64f || distance < 0.5f || distance > 32f)
+        {
+            failure = $"out of range (drop={drop:F1}, horizontal={distance:F1})";
             return null;
+        }
 
         Vector3 direction = horizontal / distance;
         Vector3 side = new(-direction.Z, 0, direction.X);
@@ -178,22 +195,72 @@ internal sealed class GroundPathRecovery
             Vector3 lateral = side * (lane * 0.35f);
             Vector3 approach = from + lateral + Vector3.UnitY;
             if (BGCollisionModule.RaycastMaterialFilter(approach, direction, out _, distance))
+            {
+                failure = $"lane {lane}: horizontal corridor blocked";
                 return null;
+            }
 
             // 从上层向下检查整个落点，排除中间楼板；不能仅检查目标高度附近的地面。
             Vector3 above = destination + lateral;
             above.Y = from.Y + 0.75f;
-            if (!BGCollisionModule.RaycastMaterialFilter(above, -Vector3.UnitY, out RaycastHit hit, drop + 2f) ||
-                MathF.Abs(hit.Point.Y - destination.Y) > 1f)
+            if (!BGCollisionModule.RaycastMaterialFilter(above, -Vector3.UnitY, out RaycastHit hit, drop + 2f))
+            {
+                failure = $"lane {lane}: no ground under destination";
                 return null;
+            }
+            if (MathF.Abs(hit.Point.Y - destination.Y) > 1f)
+            {
+                failure = $"lane {lane}: landing at {hit.Point.Y:F2}, expected {destination.Y:F2}";
+                return null;
+            }
             Vector3 normal = Vector3.Cross(hit.V2 - hit.V1, hit.V3 - hit.V1);
             if (normal.LengthSquared() < 0.0001f || MathF.Abs(Vector3.Normalize(normal).Y) < 0.6f)
+            {
+                failure = $"lane {lane}: landing too steep";
                 return null;
+            }
             if (lane == 0)
                 landing = hit.Point;
         }
 
         return landing is { } point ? [point] : null;
+    }
+
+    /// <summary>
+    /// 严格的落点检查（走廊净空、落点坡度）都失败后，如果目标确实在下方且落点附近有地面，
+    /// 仍给出一条直接下落路径（等价于路径数据里的 MoveTo args=false，例如奇坦那神影洞的长滑道）。
+    /// </summary>
+    private bool TryFallbackDrop(out Vector3 landing, out string failure)
+    {
+        landing = default;
+        failure = string.Empty;
+        float drop = this.start.Y - this.destination.Y;
+        Vector3 horizontal = this.destination - this.start;
+        horizontal.Y = 0;
+        float distance = horizontal.Length();
+        if (drop < 3f || drop > 64f || distance < 0.5f || distance > 32f)
+        {
+            failure = $"out of range (drop={drop:F1}, horizontal={distance:F1})";
+            return false;
+        }
+
+        Vector3 above = this.destination;
+        above.Y = this.start.Y + 0.75f;
+        if (!BGCollisionModule.RaycastMaterialFilter(above, -Vector3.UnitY, out RaycastHit hit, drop + 2f))
+        {
+            failure = "no ground under destination";
+            return false;
+        }
+
+        // 落点可以在斜坡上（顺着滑下去），但必须确实在目标高度附近。
+        if (MathF.Abs(hit.Point.Y - this.destination.Y) > 2f)
+        {
+            failure = $"landing at {hit.Point.Y:F2}, expected {this.destination.Y:F2}";
+            return false;
+        }
+
+        landing = hit.Point;
+        return true;
     }
 
     private bool TryConnect(Vector3 from, Vector3 target, out Vector3 end)
