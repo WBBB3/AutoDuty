@@ -733,9 +733,11 @@ public sealed partial class AutoDuty : IDalamudPlugin
              (flag is ConditionFlag.SufferingStatusAffliction63 && PlayerHelper.HasStatus(1268))) &&
             value && this.States.HasFlag(PluginState.Navigating))
         {
-            // Temporary jumps and position corrections do not complete a route step.
-            if (flag is ConditionFlag.BetweenAreas or ConditionFlag.BetweenAreas51)
-                this.indexer++;
+            // 上游在 Jumping61（CONDITION_GIMMICK_JUMP，喷泉/跳台）也会推进路线；紫水宫路线正是
+            // MoveTo(喷泉底) → WaitFor IsReady ×2 → MoveTo(上层)，没有这次推进，人已经被喷到上层，
+            // 还会一直往下面的喷泉点走。CN 分支之前把这里改成只认 BetweenAreas，会复现这个问题。
+            // 用 Stage.Condition 的防重入保证同一次喷泉/转场只推进一次。
+            this.indexer++;
             ADLogging.Info($"Condition_ConditionChange: flag={flag}, index={this.indexer}");
             VNavmesh_IPCSubscriber.Path_Stop();
             this.Stage = Stage.Condition;
