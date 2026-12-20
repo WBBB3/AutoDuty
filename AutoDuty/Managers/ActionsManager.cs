@@ -746,6 +746,13 @@ namespace AutoDuty.Managers
             Plugin.DutyData.bossObject = GetBossObject(position: bossPosition.LengthSquared() > float.Epsilon ? bossPosition : null);
             if (Plugin.DutyData.bossObject is not { IsTargetable: true } boss)
             {
+                if (PartyHelper.PartyInCombat() || Svc.Condition[ConditionFlag.InCombat])
+                {
+                    // Boss 门前的小怪/封锁事件还没打完时，Boss 对象可能根本还没生成；
+                    // 这时不要去挤 Boss 的位置，原地让战斗插件/Duty Support 打完。
+                    VNavmesh_IPCSubscriber.Path_Stop();
+                    return false;
+                }
                 MovementHelper.Move(bossPosition);
                 return false;
             }
@@ -800,7 +807,9 @@ namespace AutoDuty.Managers
             {
                 // Keep the failed step for an explicit resume instead of skipping this boss.
                 remainingTimeMS = 60_000;
-                if (!IsReady)
+                // 过场/Boss 门前清怪等战斗过程中不计入 Boss 获取超时；
+                // 否则小怪打超过 60 秒时会在门口被误判成 Boss 找不到而暂停（紫水宫春告门）。
+                if (!IsReady || PartyHelper.PartyInCombat() || Svc.Condition[ConditionFlag.InCombat])
                     return;
 
                 ADLogging.Error($"Boss step timed out: {task.Name}, index={Plugin.indexer}, player={Player.Position}, boss={Plugin.DutyData?.bossObject?.Name.TextValue ?? "none"}. Navigation paused; the boss step has not been skipped.");
