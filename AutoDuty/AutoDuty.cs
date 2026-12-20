@@ -181,6 +181,15 @@ public sealed partial class AutoDuty : IDalamudPlugin
                     break;
             }
 
+            if (field == Stage.Paused && value is not (Stage.Paused or Stage.Stopped))
+            {
+                // 手动「继续」时给当前路点一次全新的重试预算；否则导航重试计数还停在暂停时的值，
+                // 下一帧就会再次满额暂停，看起来像“点继续立刻又报 Route destination not reached”。
+                this.navigationRetryIndex = -1;
+                this.navigationRetryCount = 0;
+                this.navigationStuckRetryIndex = -1;
+            }
+
             if (value is not Stage.Paused)
             {
                 this.taskManager.StepMode =  false;
