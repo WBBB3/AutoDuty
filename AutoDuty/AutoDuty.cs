@@ -255,6 +255,7 @@ public sealed partial class AutoDuty : IDalamudPlugin
     internal int  indexer         = -1;
     private int navigationRetryIndex = -1;
     private int navigationRetryCount;
+    private int navigationStuckRetryIndex = -1;
     private Vector3? navigationRecoveryDestination;
     private GroundPathRecovery? navigationRecovery;
     private Vector3? navigationLastPosition;

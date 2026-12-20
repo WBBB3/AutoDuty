@@ -258,6 +258,14 @@ public sealed partial class AutoDuty
                     else
                     {
                         ADLogging.Debug("Return action not available");
+                        if (InDungeon)
+                        {
+                            // 副本里活着时 Return 本来就用不了；vnavmesh 此时又可能一直“running”（还有 1 个到不了的路点），
+                            // 不会走下面的 incomplete-route 重试，必须在这里把卡住当作路线失败，
+                            // 让地面/下落恢复有机会接手，并把重试耗尽后变成明确的暂停报错。
+                            this.HandleStuckIncompleteRoute();
+                            return;
+                        }
                     }
                 }
                 else if (Configuration.DutyConfig.Stuck.RebuildNavmeshOnStuck && stuckCount >= Configuration.DutyConfig.Stuck.RebuildNavmeshAfterStuckXTimes)
@@ -285,26 +293,7 @@ public sealed partial class AutoDuty
             !VNavmesh_IPCSubscriber.Path_IsRunning && VNavmesh_IPCSubscriber.Path_NumWaypoints == 0 &&
             EzThrottler.Throttle("RetryIncompleteRoute", 1000))
         {
-            if (this.navigationRetryIndex != this.indexer)
-            {
-                this.navigationRetryIndex = this.indexer;
-                this.navigationRetryCount = 0;
-            }
-            if (++this.navigationRetryCount > 3)
-            {
-                ADLogging.Error($"Route destination not reached: index={this.indexer}, player={Player.Position}, target={this.pathAction.Position}. Navigation paused without advancing the route.");
-                this.Stage = Stage.Paused;
-                return;
-            }
-            if (this.navigationRetryCount == 1 && PlayerHelper.IsReady &&
-                this.pathAction.Name is "MoveTo" or "Boss" or "StopForCombat" or "Wait")
-            {
-                this.navigationRecovery = GroundPathRecovery.FindPath(Player.Position, this.pathAction.Position);
-                ADLogging.Warning($"Checking ground route recovery: index={this.indexer}, target={this.pathAction.Position}");
-                return;
-            }
-            ADLogging.Warning($"Retrying incomplete route: index={this.indexer}, attempt={this.navigationRetryCount}, target={this.pathAction.Position}");
-            this.Stage = Stage.Reading_Path;
+            this.HandleIncompleteRoute();
             return;
         }
 
@@ -325,6 +314,47 @@ public sealed partial class AutoDuty
 
             return;
         }
+    }
+
+    /// <summary>
+    /// StuckHelper 检测到角色卡住、但 vnavmesh 仍报告“在跑且有路点”时，不会进入上面的 incomplete-route 重试分支。
+    /// 副本里 Return 又不可用，这里把卡住当作当前路点失败：每个路点第一次先重置重试计数，让 GroundPathRecovery
+    /// （含长落差直接下落）有机会接手；后续卡住走 2/3 次重试，超过 3 次按原有逻辑暂停并写 ERR。
+    /// </summary>
+    private void HandleStuckIncompleteRoute()
+    {
+        if (this.navigationStuckRetryIndex != this.indexer)
+        {
+            this.navigationStuckRetryIndex = this.indexer;
+            this.navigationRetryIndex = this.indexer;
+            this.navigationRetryCount = 0;
+        }
+        this.HandleIncompleteRoute();
+    }
+
+    /// <summary>当前路点没到达：首次触发地面/下落恢复，之后重试，超过 3 次暂停。</summary>
+    private void HandleIncompleteRoute()
+    {
+        if (this.navigationRetryIndex != this.indexer)
+        {
+            this.navigationRetryIndex = this.indexer;
+            this.navigationRetryCount = 0;
+        }
+        if (++this.navigationRetryCount > 3)
+        {
+            ADLogging.Error($"Route destination not reached: index={this.indexer}, player={Player.Position}, target={this.pathAction.Position}. Navigation paused without advancing the route.");
+            this.Stage = Stage.Paused;
+            return;
+        }
+        if (this.navigationRetryCount == 1 && PlayerHelper.IsReady &&
+            this.pathAction.Name is "MoveTo" or "Boss" or "StopForCombat" or "Wait")
+        {
+            this.navigationRecovery = GroundPathRecovery.FindPath(Player.Position, this.pathAction.Position);
+            ADLogging.Warning($"Checking ground route recovery: index={this.indexer}, target={this.pathAction.Position}");
+            return;
+        }
+        ADLogging.Warning($"Retrying incomplete route: index={this.indexer}, attempt={this.navigationRetryCount}, target={this.pathAction.Position}");
+        this.Stage = Stage.Reading_Path;
     }
 
     private void StageAction()
@@ -526,6 +556,7 @@ public sealed partial class AutoDuty
         ADLogging.Info("Starting Navigation");
         this.navigationRetryIndex = -1;
         this.navigationRetryCount = 0;
+        this.navigationStuckRetryIndex = -1;
         this.navigationRecoveryDestination = null;
         this.navigationRecovery = null;
         this.navigationLastPosition = null;
