@@ -1,4 +1,4 @@
-﻿using AutoDuty.Logging;
+using AutoDuty.Logging;
 using AutoDuty.Data;
 using AutoDuty.Helpers;
 using AutoDuty.IPC;
@@ -738,6 +738,12 @@ namespace AutoDuty.Managers
             return false;
         }
 
+        // 最后一个 Boss 已经被击杀、副本进入结算/可离开状态后，Boss 对象会消失。
+        // 这时 Boss 步骤不能再等“可选中 Boss”，否则会卡在 Boss-GetBossObject 永不退出副本
+        // （The Skydeep Cenote 最终 Boss 就出现过：13:13 Duty Done，13:14 起每分钟报 Boss 超时）。
+        // 用 AutoDuty 自己收到 DutyCompleted 时设置的 dutyState；新副本 DutyStarted 会把它重置回 DutyStarted。
+        private static bool DutyAlreadyComplete => Plugin.dutyState == DutyState.DutyComplete;
+
         private static bool BossFindCheck(Vector3 bossPosition)
         {
             if (Plugin.Stage == Stage.Paused || !IsReady || Plugin.DutyData == null)
@@ -746,6 +752,11 @@ namespace AutoDuty.Managers
             Plugin.DutyData.bossObject = GetBossObject(position: bossPosition.LengthSquared() > float.Epsilon ? bossPosition : null);
             if (Plugin.DutyData.bossObject is not { IsTargetable: true } boss)
             {
+                if (DutyAlreadyComplete)
+                {
+                    VNavmesh_IPCSubscriber.Path_Stop();
+                    return true;
+                }
                 if (PartyHelper.PartyInCombat() || Svc.Condition[ConditionFlag.InCombat])
                 {
                     // Boss 门前的小怪/封锁事件还没打完时，Boss 对象可能根本还没生成；
@@ -765,6 +776,12 @@ namespace AutoDuty.Managers
         {
             if (Plugin.Stage == Stage.Paused)
                 return false;
+
+            if (DutyAlreadyComplete)
+            {
+                VNavmesh_IPCSubscriber.Path_Stop();
+                return true;
+            }
 
             // Observe combat before refreshing the target: a defeated boss may already have disappeared.
             if (Svc.Condition[ConditionFlag.InCombat])
@@ -809,7 +826,7 @@ namespace AutoDuty.Managers
                 remainingTimeMS = 60_000;
                 // 过场/Boss 门前清怪等战斗过程中不计入 Boss 获取超时；
                 // 否则小怪打超过 60 秒时会在门口被误判成 Boss 找不到而暂停（紫水宫春告门）。
-                if (!IsReady || PartyHelper.PartyInCombat() || Svc.Condition[ConditionFlag.InCombat])
+                if (!IsReady || PartyHelper.PartyInCombat() || Svc.Condition[ConditionFlag.InCombat] || DutyAlreadyComplete)
                     return;
 
                 ADLogging.Error($"Boss step timed out: {task.Name}, index={Plugin.indexer}, player={Player.Position}, boss={Plugin.DutyData?.bossObject?.Name.TextValue ?? "none"}. Navigation paused; the boss step has not been skipped.");
